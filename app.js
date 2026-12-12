@@ -181,6 +181,35 @@ function playerLinkHTML(player){
   return '<span class="name-link" data-open-player="' + player.id + '">' + playerNameHTML(player) + '</span>';
 }
 
+
+/* ---------------- Latest results strip ---------------- */
+function stripName(p){
+  if(!p) return "?";
+  const parts = p.name.trim().split(/\s+/);
+  return parts.length > 1 ? parts[0].charAt(0) + ". " + parts.slice(1).join(" ") : p.name;
+}
+function renderResultsStrip(){
+  const wrap = $("#results-strip");
+  const host = $("#results-strip-items");
+  if(!wrap || !host || !state) return;
+  const recent = state.matches.filter(m => !m.walkover && m.sets && m.sets.length && m.winnerId).slice(-8).reverse();
+  if(recent.length === 0){ wrap.classList.add("hidden"); host.innerHTML = ""; return; }
+  host.innerHTML = recent.map(m => {
+    const t = tournamentById(m.tournamentId);
+    const winId = m.winnerId;
+    const loseId = m.playerAId === winId ? m.playerBId : m.playerAId;
+    const aWon = m.playerAId === winId;
+    const winSc = m.sets.map(s => aWon ? s.a : s.b).join(" ");
+    const loseSc = m.sets.map(s => aWon ? s.b : s.a).join(" ");
+    return '<button class="rs-item" data-open-bracket="' + (t ? t.id : "") + '">' +
+      '<small>' + escapeHtml((t ? t.name : "") + (m.round ? " · " + m.round : "")) + '</small>' +
+      '<div class="rs-row w"><span>' + escapeHtml(stripName(playerById(winId))) + '</span><span class="sc">' + escapeHtml(winSc) + '</span></div>' +
+      '<div class="rs-row"><span>' + escapeHtml(stripName(playerById(loseId))) + '</span><span class="sc">' + escapeHtml(loseSc) + '</span></div>' +
+      '</button>';
+  }).join("");
+  wrap.classList.remove("hidden");
+}
+
 /* ---------------- Storage ---------------- */
 // ---------------- Persistence: IndexedDB (with one-time localStorage migration) ----------------
 // This app's data grows every session (more players, tournaments, results)
@@ -276,6 +305,7 @@ async function loadState(){
   }
 }
 async function saveState(){
+  renderResultsStrip();
   rankingsAsOfCache.clear();
   officialRanksAsOfCache.clear();
   tournamentResultsCache.clear();
@@ -3287,6 +3317,7 @@ function renderFinalsBracketPage(t){
 
   const head = $("#bracket-head");
   head.innerHTML = "";
+  head.className = "view-head surface-" + (t.surface || "hard");
   head.appendChild(el("div", {}, [
     el("h2", {}, [t.name]),
     el("div", {class:"profile-meta"}, [
@@ -3755,6 +3786,7 @@ function renderBracketPage(){
 
   const head = $("#bracket-head");
   head.innerHTML = "";
+  head.className = "view-head surface-" + (t.surface || "hard");
   const defChamp = getDefendingChampion(t);
   head.appendChild(el("div", {}, [
     el("h2", {}, [t.name]),
@@ -6487,6 +6519,7 @@ function switchView(view){
   if(view === "slams") renderGrandSlamHistory();
   if(view === "thousands") renderThousandsHistory();
   if(view === "h2h") renderHeadToHead();
+  renderResultsStrip();
 }
 
 /* ---------------- Backup: export / import ---------------- */
@@ -6889,6 +6922,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   });
 
   renderRankings();
+  renderResultsStrip();
 });
 
 })();
