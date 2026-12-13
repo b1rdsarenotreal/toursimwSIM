@@ -4781,7 +4781,8 @@ function showWikiPreview(t, wikitext){
   const typeLabel = {none: "Entry", main: "Main WC", qual: "Q WC", pr: "Main PR", qpr: "Q PR"};
   const nMain = parsed.main.length, nQual = parsed.qual.length;
   const nNew = wikiImportRows.filter(x => !x.player).length;
-  let html = '<div class="wiki-summary"><b>' + nMain + '</b> main draw · <b>' + nQual + '</b> qualifying · <b>' + nNew + '</b> not in your save yet' +
+  let html = '<div class="wiki-summary wiki-diag">Read ' + parsed.bracketCount + ' draw bracket' + (parsed.bracketCount === 1 ? "" : "s") + ' (' + parsed.mainBracketCount + ' main, ' + parsed.qualBracketCount + ' qualifying).</div>' +
+    '<div class="wiki-summary"><b>' + nMain + '</b> main draw · <b>' + nQual + '</b> qualifying · <b>' + nNew + '</b> not in your save yet' +
     (parsed.skipped.length ? ' · ' + parsed.skipped.length + ' qualifiers/lucky losers counted via qualifying' : '') + '</div>';
   if(!qualOn && nQual) html += '<p class="muted">Qualifying is turned off for this tournament, so qualifying players are unchecked. Turn it on first if you want them.</p>';
   parsed.warnings.forEach(w => { html += '<p class="muted">' + escapeHtml(w) + '</p>'; });

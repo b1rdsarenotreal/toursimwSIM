@@ -132,7 +132,18 @@
         if(code) country = code.toUpperCase();
       }
     }
-    s = s.replace(/\{\{[^{}]*\}\}/g, " ");
+    if(fm) s = s.replace(fm[0], " ");
+    // Wrapper templates like {{nowrap|[[Name]]}} or {{small|...}}: keep what's inside.
+    for(let i = 0; i < 4 && /\{\{[^{}]*\}\}/.test(s); i++){
+      s = s.replace(/\{\{\s*([^|{}]*?)\s*(?:\|([^{}]*))?\}\}/g, (all, nm, rest) => {
+        if(/^(nowrap|nobr|small|big|noflag|abbr|lang|sortname|ill)$/i.test(nm) && rest){
+          const parts = splitTopLevel(rest);
+          const withLink = parts.find(p => /\[\[/.test(p));
+          return withLink || parts[parts.length - 1] || " ";
+        }
+        return " ";
+      });
+    }
     let name = "";
     const lm = s.match(/\[\[([^\]]+)\]\]/);
     if(lm){
@@ -210,9 +221,10 @@
     const brackets = findBrackets(text);
     const warnings = [];
     if(!brackets.length){
-      return {main: [], qual: [], skipped: [], warnings: ["No draw brackets were found on that page."]};
+      return {main: [], qual: [], skipped: [], warnings: ["No draw brackets were found on that page."], bracketCount: 0, mainBracketCount: 0, qualBracketCount: 0};
     }
     const mainBr = [], qualBr = [];
+    const counts = () => ({bracketCount: brackets.length, mainBracketCount: mainBr.length, qualBracketCount: qualBr.length});
     brackets.forEach(br => {
       const chain = ancestorsAt(hs, br.pos);
       const inQual = chain.some(h => /qualif/i.test(h.title));
@@ -265,7 +277,7 @@
     }
     if(!main.length) warnings.push("No main-draw players were found.");
     if(!qual.length) warnings.push("No qualifying draw was found on this page.");
-    return {main, qual, skipped, warnings};
+    return Object.assign({main, qual, skipped, warnings}, counts());
   }
 
   // Match a Wikipedia name to a player already in the save.
