@@ -136,15 +136,24 @@
     let name = "";
     const lm = s.match(/\[\[([^\]]+)\]\]/);
     if(lm){
+      // [[Angelique Kerber|A. Kerber]]: the link target is the full article name,
+      // the part after the pipe is only what the bracket displays.
       const parts = lm[1].split("|");
-      name = (parts[1] || parts[0]).trim();
+      const target = parts[0].split("#")[0].trim();
+      name = target || (parts[1] || "").trim();
     } else {
       name = s.replace(/'''?/g, "").trim();
     }
-    name = name.replace(/\s*\((tennis|tennis player|born \d{4})\)\s*$/i, "").replace(/'''?/g, "").replace(/\s+/g, " ").trim();
+    name = name.replace(/\s*\((tennis|tennis player|born \d{4})\)\s*$/i, "").replace(/'''?/g, "").replace(/_/g, " ").replace(/\s+/g, " ").trim();
     if(!name) return null;
     if(/^(bye|qualifier|lucky loser|w\/o|walkover|tbd|tba)$/i.test(name)) return null;
-    return {name, country};
+    return {name, country, abbreviated: isAbbreviated(name)};
+  }
+
+  // "A Kerber", "A. Kerber", "C. Suárez Navarro": the first name is only an initial.
+  function isAbbreviated(name){
+    const n = String(name).trim();
+    return /^[A-Za-zÀ-ɏ]\.?\s+\S/.test(n);
   }
 
   function parseSeedCell(raw){
@@ -185,7 +194,7 @@
         if(!prev.tag && !prev.seed) { prev.tag = seedInfo.tag; prev.seed = seedInfo.seed; }
         return;
       }
-      seen.set(nk, {name: team.name, country: team.country, seed: seedInfo.seed, tag: seedInfo.tag});
+      seen.set(nk, {name: team.name, country: team.country, seed: seedInfo.seed, tag: seedInfo.tag, abbreviated: team.abbreviated});
     });
     return Array.from(seen.values());
   }
@@ -227,7 +236,7 @@
           if(prev.kind === "none" && kindOf(p.tag) !== "none") prev.kind = kindOf(p.tag);
           return;
         }
-        byName.set(nk, {name: p.name, country: p.country, section: "main", kind: kindOf(p.tag), tag: p.tag, seed: p.seed});
+        byName.set(nk, {name: p.name, country: p.country, section: "main", kind: kindOf(p.tag), tag: p.tag, seed: p.seed, abbreviated: p.abbreviated});
       });
     });
     const main = Array.from(byName.values());
@@ -242,7 +251,7 @@
           if(prev.kind === "none" && kindOf(p.tag) !== "none") prev.kind = kindOf(p.tag);
           return;
         }
-        qualMap.set(nk, {name: p.name, country: p.country, section: "qual", kind: kindOf(p.tag), tag: p.tag, seed: p.seed});
+        qualMap.set(nk, {name: p.name, country: p.country, section: "qual", kind: kindOf(p.tag), tag: p.tag, seed: p.seed, abbreviated: p.abbreviated});
       });
     });
     const qual = Array.from(qualMap.values());
@@ -260,26 +269,53 @@
   }
 
   // Match a Wikipedia name to a player already in the save.
-  // players: [{id, name}] -> {player, fuzzy} or null
-  function matchPlayer(name, players){
+  // players: [{id, name, country}]; country (optional) breaks ties.
+  // Returns null, or {player, fuzzy} for one match, or {player:null, fuzzy:true, candidates}
+  // when several players fit (e.g. "J Janković" could be two Jelenas).
+  function splitName(full){
+    const parts = String(full).trim().split(/\s+/);
+    return {first: parts[0] || "", rest: parts.slice(1).join(" ")};
+  }
+  function matchPlayer(name, players, country){
     const nk = normName(name);
-    const exact = players.filter(p => normName(p.name) === nk);
-    if(exact.length === 1) return {player: exact[0], fuzzy: false};
-    if(exact.length > 1) return {player: exact[0], fuzzy: true};
-    const parts = String(name).trim().split(/\s+/);
-    if(parts.length < 2) return null;
-    const last = normName(parts[parts.length - 1]);
-    const first = normName(parts[0]);
-    const cand = players.filter(p => {
-      const pp = String(p.name).trim().split(/\s+/);
-      if(pp.length < 2) return false;
-      return normName(pp[pp.length - 1]) === last && normName(pp[0]).slice(0, 3) === first.slice(0, 3);
+    const cc = country ? String(country).toUpperCase() : "";
+    const byCountry = list => {
+      if(!cc) return list;
+      const c = list.filter(p => String(p.country || "").toUpperCase() === cc);
+      return c.length ? c : list;
+    };
+    const abbreviated = isAbbreviated(name);
+    if(!abbreviated){
+      const exact = players.filter(p => normName(p.name) === nk);
+      if(exact.length === 1) return {player: exact[0], fuzzy: false};
+      if(exact.length > 1){
+        const pick = byCountry(exact);
+        return pick.length === 1 ? {player: pick[0], fuzzy: false} : {player: null, fuzzy: true, candidates: pick};
+      }
+    }
+    const sn = splitName(name);
+    if(!sn.rest) return null;
+    const restKey = normName(sn.rest);
+    const firstKey = normName(sn.first);
+    let cand = players.filter(p => {
+      const sp = splitName(p.name);
+      if(!sp.rest || normName(sp.rest) !== restKey) return false;
+      const fk = normName(sp.first);
+      return abbreviated ? fk.charAt(0) === firstKey.charAt(0) : fk.slice(0, 3) === firstKey.slice(0, 3);
     });
-    if(cand.length === 1) return {player: cand[0], fuzzy: true};
-    return null;
+    if(!cand.length && !abbreviated && cc){
+      // Same surname, same first initial, same country ("Caro" vs "Caroline").
+      cand = players.filter(p => {
+        const sp = splitName(p.name);
+        return normName(sp.rest) === restKey && normName(sp.first).charAt(0) === firstKey.charAt(0) && String(p.country || "").toUpperCase() === cc;
+      });
+    }
+    if(!cand.length) return null;
+    cand = byCountry(cand);
+    return cand.length === 1 ? {player: cand[0], fuzzy: true} : {player: null, fuzzy: true, candidates: cand};
   }
 
-  const api = {normName, titleFromUrl, apiUrl, parseDraw, matchPlayer, parseTeam, findBrackets, splitTopLevel};
+  const api = {isAbbreviated, normName, titleFromUrl, apiUrl, parseDraw, matchPlayer, parseTeam, findBrackets, splitTopLevel};
   if(typeof module !== "undefined" && module.exports) module.exports = api;
   root.WikiDraw = api;
 })(typeof window !== "undefined" ? window : globalThis);

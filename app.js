@@ -4760,12 +4760,15 @@ function showWikiPreview(t, wikitext){
   const onList = new Map((t.entryList || []).map(e => [e.playerId, e]));
   const entryWildcard = r => r.section === "main" ? (r.kind === "wc" ? "main" : r.kind === "pr" ? "pr" : "none") : (r.kind === "wc" ? "qual" : r.kind === "pr" ? "qpr" : "none");
   wikiImportRows = rows.map(r => {
-    const m = WikiDraw.matchPlayer(r.name, state.players);
+    const m = WikiDraw.matchPlayer(r.name, state.players, r.country);
     const player = m ? m.player : null;
+    const candidates = m && m.candidates ? m.candidates : null;
     const wildcard = entryWildcard(r);
     const existing = player ? onList.get(player.id) : null;
     let note = "", checked = true;
-    if(!player) note = "New player";
+    if(candidates){ note = "More than one player fits — choose"; checked = false; }
+    else if(!player && r.abbreviated){ note = "Name is abbreviated — type the full name"; checked = false; }
+    else if(!player) note = "New player";
     else if(m.fuzzy) note = "Matched to " + player.name;
     else note = "In your save";
     if(player && player.retired){ note = "Retired in your save"; checked = false; }
@@ -4773,7 +4776,7 @@ function showWikiPreview(t, wikitext){
     else if(existing && existing.wildcard === wildcard){ note = "Already on the list"; checked = false; }
     else if(existing){ note = "On the list, will update type"; }
     if(r.section === "qual" && !qualOn){ checked = false; note += " · qualifying is off"; }
-    return {r, player, wildcard, note, checked, fuzzy: !!(m && m.fuzzy)};
+    return {r, player, candidates, wildcard, note, checked, fuzzy: !!(m && m.fuzzy)};
   });
   const typeLabel = {none: "Entry", main: "Main WC", qual: "Q WC", pr: "Main PR", qpr: "Q PR"};
   const nMain = parsed.main.length, nQual = parsed.qual.length;
@@ -4783,9 +4786,21 @@ function showWikiPreview(t, wikitext){
   if(!qualOn && nQual) html += '<p class="muted">Qualifying is turned off for this tournament, so qualifying players are unchecked. Turn it on first if you want them.</p>';
   parsed.warnings.forEach(w => { html += '<p class="muted">' + escapeHtml(w) + '</p>'; });
   html += '<div class="wiki-table-wrap"><table class="data-table wiki-table"><thead><tr><th></th><th>Player</th><th>Country</th><th>Draw</th><th>Type</th><th>Status</th></tr></thead><tbody>' +
-    wikiImportRows.map((x, i) => '<tr class="' + (x.player ? "" : "wiki-new") + '"><td><input type="checkbox" data-wiki-row="' + i + '"' + (x.checked ? " checked" : "") + '></td>' +
-      '<td>' + flagImgHTML(x.r.country) + escapeHtml(x.r.name) + '</td><td>' + escapeHtml(x.r.country || "—") + '</td>' +
-      '<td>' + (x.r.section === "main" ? "Main" : "Qualifying") + '</td><td>' + typeLabel[x.wildcard] + '</td><td class="muted">' + escapeHtml(x.note) + '</td></tr>').join("") +
+    wikiImportRows.map((x, i) => {
+      let nameCell;
+      if(x.candidates){
+        nameCell = flagImgHTML(x.r.country) + escapeHtml(x.r.name) + ' <select class="wiki-pick" data-wiki-pick="' + i + '"><option value="">Choose player…</option>' +
+          x.candidates.map(c => '<option value="' + c.id + '">' + escapeHtml(c.name) + (c.country ? " (" + escapeHtml(c.country) + ")" : "") + '</option>').join("") +
+          '<option value="__new">Create as new player</option></select>';
+      } else if(!x.player && x.r.abbreviated){
+        nameCell = flagImgHTML(x.r.country) + '<input type="text" class="wiki-name-in" data-wiki-name="' + i + '" value="' + escapeHtml(x.r.name) + '" placeholder="Full name">';
+      } else {
+        nameCell = flagImgHTML(x.r.country) + escapeHtml(x.player ? x.player.name : x.r.name);
+      }
+      return '<tr class="' + (x.player ? "" : "wiki-new") + '"><td><input type="checkbox" data-wiki-row="' + i + '"' + (x.checked ? " checked" : "") + '></td>' +
+        '<td>' + nameCell + '</td><td>' + escapeHtml(x.r.country || "—") + '</td>' +
+        '<td>' + (x.r.section === "main" ? "Main" : "Qualifying") + '</td><td>' + typeLabel[x.wildcard] + '</td><td class="muted">' + escapeHtml(x.note) + '</td></tr>';
+    }).join("") +
     '</tbody></table></div>' +
     '<div class="form-actions"><button class="btn btn-primary" id="wiki-apply" type="button">Add selected to entry list</button>' +
     '<button class="btn btn-ghost" id="wiki-cancel" type="button">Cancel</button><span class="form-msg" id="wiki-msg"></span></div>';
@@ -4797,13 +4812,24 @@ function applyWikiImport(){
   if(!t) return;
   const boxes = $all("#wiki-preview [data-wiki-row]");
   let added = 0, updated = 0, created = 0;
+  let needChoice = 0;
   boxes.forEach(box => {
     if(!box.checked) return;
-    const x = wikiImportRows[Number(box.dataset.wikiRow)];
+    const i = Number(box.dataset.wikiRow);
+    const x = wikiImportRows[i];
     if(!x) return;
     let player = x.player;
+    const pick = $('#wiki-preview [data-wiki-pick="' + i + '"]');
+    const nameIn = $('#wiki-preview [data-wiki-name="' + i + '"]');
+    let newName = x.r.name;
+    if(pick){
+      if(!pick.value){ needChoice++; return; }
+      if(pick.value !== "__new") player = playerById(pick.value);
+    }
+    if(nameIn) newName = nameIn.value.trim();
     if(!player){
-      player = {id: uid("p"), name: x.r.name, country: (x.r.country || "").toUpperCase(), hand: "R", turnedPro: null, height: null, createdAt: Date.now()};
+      if(!newName || WikiDraw.isAbbreviated(newName)){ needChoice++; return; }
+      player = {id: uid("p"), name: newName, country: (x.r.country || "").toUpperCase(), hand: "R", turnedPro: null, height: null, createdAt: Date.now()};
       state.players.push(player);
       created++;
     }
@@ -4815,7 +4841,7 @@ function applyWikiImport(){
   renderEntryListBody(t);
   renderPlayers();
   renderRankings();
-  $("#wiki-preview").innerHTML = '<p class="form-msg ok">Added ' + added + ' to the entry list' + (updated ? ", updated " + updated : "") + (created ? ", created " + created + " new player" + (created === 1 ? "" : "s") : "") + '. Use Process Entry List when you’re ready — seeds and entry ranks come from your save’s rankings.</p>';
+  $("#wiki-preview").innerHTML = '<p class="form-msg ok">Added ' + added + ' to the entry list' + (updated ? ", updated " + updated : "") + (created ? ", created " + created + " new player" + (created === 1 ? "" : "s") : "") + (needChoice ? ". " + needChoice + " row" + (needChoice === 1 ? " was" : "s were") + " skipped because the player wasn\u2019t chosen or the name is still abbreviated" : "") + '. Use Process Entry List when you’re ready — seeds and entry ranks come from your save’s rankings.</p>';
   wikiImportRows = [];
 }
 
@@ -7389,6 +7415,14 @@ document.addEventListener("DOMContentLoaded", async () => {
     const t = tournamentById(currentBracketTournamentId);
     const src = $("#wiki-source").value;
     if(t && src.trim()) showWikiPreview(t, src);
+  });
+  $("#wiki-preview").addEventListener("change", (e) => {
+    const sel = e.target.closest("[data-wiki-pick]");
+    if(sel){ const cb = $('#wiki-preview [data-wiki-row="' + sel.dataset.wikiPick + '"]'); if(cb) cb.checked = !!sel.value; }
+  });
+  $("#wiki-preview").addEventListener("input", (e) => {
+    const inp = e.target.closest("[data-wiki-name]");
+    if(inp){ const cb = $('#wiki-preview [data-wiki-row="' + inp.dataset.wikiName + '"]'); if(cb) cb.checked = !!inp.value.trim() && !WikiDraw.isAbbreviated(inp.value.trim()); }
   });
   $("#wiki-preview").addEventListener("click", (e) => {
     if(e.target.closest("#wiki-apply")) applyWikiImport();
