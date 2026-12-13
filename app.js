@@ -5462,35 +5462,96 @@ function fmtDayShort(ms){
 function scheduleKey(round, slot){ return round + ":" + slot; }
 function scheduleDateMs(t, day){ return tournamentDateMs(t) + day * MS_PER_DAY; }
 
-function generateSchedule(t){
+function shuffleInPlace(arr){
+  for(let i = arr.length - 1; i > 0; i--){
+    const j = Math.floor(Math.random() * (i + 1));
+    const tmp = arr[i]; arr[i] = arr[j]; arr[j] = tmp;
+  }
+  return arr;
+}
+// Matches of a round that actually get played (byes in round one are skipped).
+function playableMatchesOf(rounds, ri){
+  return rounds[ri].matches.filter(m => ri > 0 || !(m.status === "bye" || m.status === "double-bye"));
+}
+function isRoundScheduled(t, rd){
+  const sch = (t.schedule && t.schedule.matches) || {};
+  return rd.matches.filter(m => sch[scheduleKey(m.round, m.slotIndex)]).length > 0;
+}
+// The next round that can be scheduled: the first round with no schedule yet,
+// provided every match in it has both players known. Returns {ri, round} or
+// {blocked: "reason"} / null when everything is scheduled.
+function nextSchedulableRound(t){
   const rounds = computeBracket(t);
+  if(!(t.bracketEntries || []).some(e => e.type === "player")) return {blocked: "Fill the main draw first."};
+  for(let ri = 0; ri < rounds.length; ri++){
+    if(isRoundScheduled(t, rounds[ri])) continue;
+    const playable = playableMatchesOf(rounds, ri);
+    if(playable.length && playable.every(m => m.status === "played")) continue; // finished before scheduling existed
+    const waiting = playable.filter(m => !(m.slotA.type === "player" && m.slotB.type === "player"));
+    if(waiting.length) return {blocked: "Finish the " + (ROUND_LABELS[rounds[ri - 1] ? rounds[ri - 1].round : rounds[ri].round] || rounds[ri].round) + " first (" + waiting.length + " match" + (waiting.length === 1 ? "" : "es") + " still to be decided)."};
+    return {ri, round: rounds[ri].round, count: playable.length};
+  }
+  return null;
+}
+// Randomly orders one round's matches across its days, courts and times.
+// startDay: day offset the round begins on (defaults to the day after the last scheduled match).
+function scheduleRound(t, ri, startDay){
+  const rounds = computeBracket(t);
+  const rd = rounds[ri];
   const spec = scheduleSpec(t.level);
-  const sched = {matches: {}, generatedAt: Date.now()};
-  let day = 0;
-  rounds.forEach((rd, ri) => {
-    const playable = rd.matches.filter(m => ri > 0 || !(m.status === "bye" || m.status === "double-bye"));
-    if(!playable.length) return;
-    const isFinal = ri === rounds.length - 1;
-    if(isFinal) day += spec.gapFinal;
-    const span = isFinal ? 1 : (rd.matches.length >= spec.thr ? 2 : 1);
-    const perDay = Math.ceil(playable.length / span);
-    for(let d = 0; d < span; d++){
-      const chunk = playable.slice(d * perDay, (d + 1) * perDay);
-      if(!chunk.length) continue;
-      const courts = isFinal ? 1 : Math.min(10, Math.max(1, Math.ceil(chunk.length / 4)));
-      chunk.forEach((m, i) => {
-        const court = i % courts;
-        const slot = Math.floor(i / courts);
-        sched.matches[scheduleKey(m.round, m.slotIndex)] = {
-          day: day + d,
-          time: isFinal ? "15:00" : SCHEDULE_TIMES[Math.min(slot, SCHEDULE_TIMES.length - 1)],
-          court: court === 0 ? "Center Court" : "Court " + court
-        };
-      });
+  if(!t.schedule) t.schedule = {matches: {}, generatedAt: Date.now()};
+  const sch = t.schedule.matches;
+  const roundSpan = (r, idx) => idx === rounds.length - 1 ? 1 : (r.matches.length >= spec.thr ? 2 : 1);
+  if(startDay === undefined){
+    const days = Object.keys(sch).map(k => sch[k].day);
+    if(days.length){
+      startDay = Math.max(...days) + 1;
+      if(ri === rounds.length - 1) startDay += spec.gapFinal;
+    } else {
+      // Nothing scheduled yet (e.g. earlier rounds were played before schedules existed):
+      // start after the days those rounds would have taken.
+      startDay = 0;
+      for(let k = 0; k < ri; k++) startDay += roundSpan(rounds[k], k);
+      if(ri === rounds.length - 1) startDay += spec.gapFinal;
     }
-    day += span;
-  });
-  t.schedule = sched;
+  }
+  const playable = shuffleInPlace(playableMatchesOf(rounds, ri).slice());
+  if(!playable.length) return;
+  const isFinal = ri === rounds.length - 1;
+  const span = isFinal ? 1 : (rd.matches.length >= spec.thr ? 2 : 1);
+  const perDay = Math.ceil(playable.length / span);
+  for(let d = 0; d < span; d++){
+    const chunk = playable.slice(d * perDay, (d + 1) * perDay);
+    if(!chunk.length) continue;
+    const courts = isFinal ? 1 : Math.min(10, Math.max(1, Math.ceil(chunk.length / 4)));
+    chunk.forEach((m, i) => {
+      const court = i % courts;
+      const slot = Math.floor(i / courts);
+      sch[scheduleKey(m.round, m.slotIndex)] = {
+        day: startDay + d,
+        time: isFinal ? "15:00" : SCHEDULE_TIMES[Math.min(slot, SCHEDULE_TIMES.length - 1)],
+        court: court === 0 ? "Center Court" : "Court " + court
+      };
+    });
+  }
+}
+function scheduleNextRound(t){
+  const nxt = nextSchedulableRound(t);
+  if(!nxt || nxt.blocked) return false;
+  scheduleRound(t, nxt.ri);
+  return true;
+}
+// Re-randomizes one already-scheduled round, keeping its first day.
+function reshuffleRound(t, roundName){
+  const rounds = computeBracket(t);
+  const ri = rounds.findIndex(r => r.round === roundName);
+  if(ri < 0) return;
+  const sch = t.schedule.matches;
+  const keys = rounds[ri].matches.map(m => scheduleKey(m.round, m.slotIndex)).filter(k => sch[k]);
+  if(!keys.length) return;
+  const startDay = Math.min(...keys.map(k => sch[k].day));
+  keys.forEach(k => delete sch[k]);
+  scheduleRound(t, ri, startDay);
 }
 
 function playerLabelForSlot(t, slot){
@@ -5576,8 +5637,40 @@ function renderScoresPage(){
   const root = $("#scores-body");
   if(!root || !state) return;
   const list = allScheduledMatches();
+  // Tournaments whose next round is ready to be put on the schedule
+  const needs = [];
+  state.tournaments.forEach(tt => {
+    if(tt.level === "FINALS") return;
+    const nx = nextSchedulableRound(tt);
+    if(nx && nx.round) needs.push({t: tt, nx});
+  });
+  needs.sort((a, b) => tournamentDateMs(a.t) - tournamentDateMs(b.t) || levelSortRank(a.t.level) - levelSortRank(b.t.level));
+  const needsBar = el("div", {class: "needs-sched"});
+  if(needs.length){
+    needsBar.appendChild(el("span", {class: "ns-label"}, ["Ready to schedule"]));
+    needs.slice(0, 12).forEach(({t: tt, nx}) => {
+      const b = el("button", {class: "btn btn-small", type: "button"}, [tt.name + " \u00b7 " + (ROUND_LABELS[nx.round] || nx.round) + " (" + nx.count + ")"]);
+      b.addEventListener("click", () => {
+        scheduleRound(tt, nx.ri);
+        saveState();
+        scoresDateIso = null;
+        renderScoresPage();
+      });
+      needsBar.appendChild(b);
+    });
+    if(needs.length > 1){
+      const all = el("button", {class: "btn btn-small btn-primary", type: "button"}, ["Schedule all"]);
+      all.addEventListener("click", () => {
+        needs.forEach(({t: tt}) => scheduleNextRound(tt));
+        saveState(); scoresDateIso = null; renderScoresPage();
+      });
+      needsBar.appendChild(all);
+    }
+  }
   if(!list.length){
-    root.innerHTML = '<div class="empty"><p>No schedules yet.</p><p class="empty-sub">Open a tournament, go to its Schedule tab and generate the order of play. Matches then show up here by day.</p></div>';
+    root.innerHTML = "";
+    if(needs.length) root.appendChild(needsBar);
+    root.appendChild(el("div", {class: "empty"}, [el("p", {}, ["Nothing on the schedule yet."]), el("p", {class: "empty-sub"}, [needs.length ? "Use the buttons above to schedule a round. Match order is randomized." : "Fill a tournament's main draw, then schedule its first round here or from its Schedule tab."])]));
     return;
   }
   if(!scoresDateIso) scoresDateIso = defaultScoresDate(list);
@@ -5585,6 +5678,7 @@ function renderScoresPage(){
   const todays = list.filter(x => isoLocal(x.dateMs) === scoresDateIso && x.m.status !== "bye" && x.m.status !== "double-bye");
 
   root.innerHTML = "";
+  if(needs.length) root.appendChild(needsBar);
   const bar = el("div", {class: "scores-bar"});
   const prev = el("button", {class: "btn", type: "button"}, ["‹"]);
   const next = el("button", {class: "btn", type: "button"}, ["›"]);
@@ -5653,16 +5747,15 @@ function renderSchedulePage(t){
   }
   const bar = el("div", {class: "scores-bar"});
   const hasSched = t.schedule && Object.keys(t.schedule.matches || {}).length > 0;
-  const gen = el("button", {class: "btn btn-primary", type: "button"}, [hasSched ? "Regenerate schedule" : "Generate schedule"]);
-  gen.addEventListener("click", () => {
-    const entriesReady = (t.bracketEntries || []).some(e => e.type === "player");
-    if(!entriesReady){ alert("Generate or fill the main draw first so byes and first-round matches are known."); return; }
-    if(hasSched && !confirm("Rebuild the schedule from the standard template? Any times, courts or days you edited will be reset.")) return;
-    generateSchedule(t);
-    saveState();
-    renderSchedulePage(t);
+  const nxt = nextSchedulableRound(t);
+  const nextBtn = el("button", {class: "btn btn-primary", type: "button"}, [
+    nxt && nxt.round ? "Schedule " + (ROUND_LABELS[nxt.round] || nxt.round) + " (" + nxt.count + " matches)" : "Schedule next round"
+  ]);
+  nextBtn.disabled = !(nxt && nxt.round);
+  nextBtn.addEventListener("click", () => {
+    if(scheduleNextRound(t)){ saveState(); renderSchedulePage(t); }
   });
-  bar.appendChild(gen);
+  bar.appendChild(nextBtn);
   if(hasSched){
     const clr = el("button", {class: "btn btn-danger", type: "button"}, ["Remove schedule"]);
     clr.addEventListener("click", () => {
@@ -5671,10 +5764,13 @@ function renderSchedulePage(t){
     });
     bar.appendChild(clr);
   }
-  bar.appendChild(el("span", {class: "sch-hint"}, ["Starts " + fmtDayLong(tournamentDateMs(t)) + ". Days, times and courts can be edited."]));
+  const hint = !nxt ? "Every round is scheduled."
+    : nxt.blocked ? nxt.blocked
+    : "Match order is randomized. Starts " + fmtDayLong(tournamentDateMs(t)) + ".";
+  bar.appendChild(el("span", {class: "sch-hint"}, [hint]));
   root.appendChild(bar);
   if(!hasSched){
-    root.appendChild(el("div", {class: "empty"}, [el("p", {}, ["No schedule yet."]), el("p", {class: "empty-sub"}, ["Generate one from the standard template for this level, then adjust any match."])]));
+    root.appendChild(el("div", {class: "empty"}, [el("p", {}, ["No schedule yet."]), el("p", {class: "empty-sub"}, ["Schedule the first round once the draw is made. After a round finishes, schedule the next one. You can reshuffle a round or edit any match."])]));
     return;
   }
   const items = scheduledMatchesOf(t).filter(x => x.m.status !== "bye" && x.m.status !== "double-bye");
@@ -5683,7 +5779,16 @@ function renderSchedulePage(t){
   days.forEach(d => {
     const dayItems = items.filter(x => x.entry.day === d).sort((x, y) => (x.entry.time || "").localeCompare(y.entry.time || "") || (x.entry.court || "").localeCompare(y.entry.court || "", undefined, {numeric: true}));
     const sec = el("section", {class: "sch-day"});
-    sec.appendChild(el("h4", {class: "sch-day-head"}, ["Day " + (d + 1) + " · " + fmtDayShort(scheduleDateMs(t, d))]));
+    const dayHead = el("div", {class: "sch-day-headrow"});
+    dayHead.appendChild(el("h4", {class: "sch-day-head"}, ["Day " + (d + 1) + " · " + fmtDayShort(scheduleDateMs(t, d))]));
+    Array.from(new Set(dayItems.map(x => x.m.round))).forEach(rn => {
+      const inRound = items.filter(x => x.m.round === rn);
+      if(inRound.some(x => x.m.status === "played")) return; // only reshuffle rounds with nothing played yet
+      const rb = el("button", {class: "btn btn-small btn-ghost", type: "button", title: "Randomize the order of this round again"}, ["Reshuffle " + (ROUND_LABELS[rn] || rn)]);
+      rb.addEventListener("click", () => { reshuffleRound(t, rn); saveState(); renderSchedulePage(t); });
+      dayHead.appendChild(rb);
+    });
+    sec.appendChild(dayHead);
     dayItems.forEach(x => {
       const row = el("div", {class: "sch-edit-row status-" + x.m.status});
       const time = el("input", {type: "time", value: x.entry.time || ""});

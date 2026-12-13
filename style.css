@@ -2011,3 +2011,7 @@ tr.race-cut td{border-bottom:2px solid var(--lime) !important;}
 .tab{padding:0 11px; font-size:13px;}
 #global-search-wrap{width:150px; min-width:120px;}
 .scores-bar .btn-ghost{color:var(--ball);}
+.needs-sched{display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-bottom:14px; padding:10px 14px; border:1px dashed #9AA6DD; border-radius:6px; background:#fff;}
+.ns-label{font-size:11px; font-weight:700; letter-spacing:.05em; text-transform:uppercase; color:var(--ball); margin-right:4px;}
+.sch-day-headrow{display:flex; align-items:center; justify-content:space-between; gap:12px; border-bottom:2px solid var(--g); margin-bottom:4px;}
+.sch-day-headrow .sch-day-head{border-bottom:0; margin:0; padding-bottom:6px;}
