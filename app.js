@@ -3898,6 +3898,20 @@ function renderFinalsDraw(t){
     return;
   }
 
+  const hasSched = !!(t.schedule && t.schedule.matches && Object.keys(t.schedule.matches).length);
+  const schedBar = el("div", {class:"finals-sched-bar"});
+  const schedBtn = el("button", {type:"button", class:"btn btn-small"}, [hasSched ? "Rebuild 7-day schedule" : "Build 7-day schedule"]);
+  schedBtn.addEventListener("click", () => {
+    if(hasSched && !confirm("Rebuild the schedule? Days and times will be reset (results are kept).")) return;
+    generateFinalsSchedule(t);
+    saveState();
+    renderFinalsDraw(t);
+    renderSchedulesUI();
+  });
+  schedBar.appendChild(schedBtn);
+  schedBar.appendChild(el("span", {class:"muted"}, [hasSched ? " Days 1\u20135 round robin \u00b7 Day 6 semifinals \u00b7 Day 7 final. Enter scores on the Scores page." : " Days 1\u20135 round robin, Day 6 semifinals, Day 7 final."]));
+  container.appendChild(schedBar);
+
   t.groups.forEach(g => {
     container.appendChild(el("div", {class:"bracket-section-title"}, [el("h3", {}, [g.name])]));
     container.appendChild(el("div", {html: groupStandingsHTML(t, g)}));
@@ -5764,7 +5778,10 @@ function scheduledMatchesOf(t){
 }
 function allScheduledMatches(){
   let list = [];
-  state.tournaments.forEach(t => { if(t.schedule && t.level !== "FINALS") list = list.concat(scheduledMatchesOf(t)); });
+  state.tournaments.forEach(t => {
+    if(!t.schedule) return;
+    list = list.concat(t.level === "FINALS" ? finalsScheduleItems(t) : scheduledMatchesOf(t));
+  });
   return list;
 }
 
@@ -5778,6 +5795,7 @@ function defaultScoresDate(list){
 }
 
 function buildScheduledMatchRow(item, opts){
+  if(item.t.level === "FINALS") return buildFinalsScheduledRow(item);
   const {t, m, entry} = item;
   const row = el("div", {class: "sch-match status-" + m.status});
   const a = m.slotA, b = m.slotB;
@@ -5833,7 +5851,12 @@ function renderScoresPage(){
   const mainCounts = new Map();
   state.matches.forEach(mm => { if((mm.bracket || "main") === "main") mainCounts.set(mm.tournamentId, (mainCounts.get(mm.tournamentId) || 0) + 1); });
   state.tournaments.forEach(tt => {
-    if(tt.level === "FINALS") return;
+    if(tt.level === "FINALS"){
+      if(finalsScheduleReady(tt) && !(tt.schedule && Object.keys(tt.schedule.matches || {}).length) && !state.matches.some(x => x.tournamentId === tt.id)){
+        needs.push({t: tt, nx: {finals: true, round: "RR", count: 12}});
+      }
+      return;
+    }
     // Cheap checks first, so finished tournaments never have their bracket rebuilt.
     const entries = tt.bracketEntries || [];
     const nPlayers = entries.filter(e => e.type === "player").length;
@@ -5847,9 +5870,9 @@ function renderScoresPage(){
   if(needs.length){
     needsBar.appendChild(el("span", {class: "ns-label"}, ["Ready to schedule"]));
     needs.slice(0, 12).forEach(({t: tt, nx}) => {
-      const b = el("button", {class: "btn btn-small", type: "button"}, [tt.name + " \u00b7 " + (ROUND_LABELS[nx.round] || nx.round) + " (" + nx.count + ")"]);
+      const b = el("button", {class: "btn btn-small", type: "button"}, [tt.name + " \u00b7 " + (nx.finals ? "7-day schedule" : (ROUND_LABELS[nx.round] || nx.round) + " (" + nx.count + ")")]);
       b.addEventListener("click", () => {
-        scheduleRound(tt, nx.ri);
+        if(nx.finals) generateFinalsSchedule(tt); else scheduleRound(tt, nx.ri);
         saveState();
         scoresDateIso = null;
         renderScoresPage();
@@ -5895,7 +5918,13 @@ function renderScoresPage(){
   simBtn.addEventListener("click", () => {
     if(!confirm("Simulate the " + readyCount + " unplayed match" + (readyCount === 1 ? "" : "es") + " scheduled for this day?")) return;
     runPersistBatch(() => {
+      const finalsTouched = new Set();
       todays.slice().sort((x, y) => (x.entry.time || "").localeCompare(y.entry.time || "")).forEach(x => {
+        if(x.t.level === "FINALS"){
+          const fx = finalsScheduleItems(x.t).find(i => i.key === x.key);
+          if(fx && fx.m.status === "ready"){ simulateFinalsItem(fx); finalsTouched.add(x.t); }
+          return;
+        }
         const rounds = computeBracket(x.t);
         const rd = rounds.find(r => r.round === x.m.round);
         const fresh = rd ? rd.matches[x.m.slotIndex] : null;
@@ -5903,6 +5932,7 @@ function renderScoresPage(){
           simulateAndPersistMatch(x.t, fresh, "main");
         }
       });
+      finalsTouched.forEach(ft => { saveState(); renderRankings(); });
     });
     renderScoresPage();
   });
@@ -6006,6 +6036,140 @@ function renderSchedulePage(t){
     });
     root.appendChild(sec);
   });
+}
+
+
+/* ---------------- WATP Finals schedule (7 days) ---------------- */
+// Days 1-5: round robin (12 matches, nobody plays twice in a day), Day 6: semifinals, Day 7: final.
+const FINALS_RR_PLAN = [
+  [[0,0],[0,1],[1,0]],
+  [[1,1],[0,2],[0,3]],
+  [[1,2],[1,3]],
+  [[0,4],[0,5]],
+  [[1,4],[1,5]]
+];
+const FINALS_RR_TIMES = ["13:00", "16:00", "19:00"];
+function finalsScheduleReady(t){
+  return t && t.level === "FINALS" && t.groups && t.groups.length === 2 && t.groups.every(g => g.playerIds.length === 4);
+}
+function generateFinalsSchedule(t){
+  if(!finalsScheduleReady(t)) return false;
+  const sch = {};
+  FINALS_RR_PLAN.forEach((dayMatches, day) => {
+    dayMatches.forEach(([gi, slot], i) => {
+      sch["RR:" + t.groups[gi].id + ":" + slot] = {day, time: FINALS_RR_TIMES[i] || "19:00", court: "Center Court"};
+    });
+  });
+  sch["SF:0"] = {day: 5, time: "14:00", court: "Center Court"};
+  sch["SF:1"] = {day: 5, time: "18:00", court: "Center Court"};
+  sch["F:0"] = {day: 6, time: "15:00", court: "Center Court"};
+  t.schedule = {matches: sch, generatedAt: Date.now()};
+  return true;
+}
+function finalsMainMatch(t, round, slot){
+  return state.matches.find(m => m.tournamentId === t.id && (m.bracket || "main") === "main" && m.round === round && m.slot === slot) || null;
+}
+function finalsScheduleItems(t){
+  if(!t.schedule || !t.schedule.matches || !finalsScheduleReady(t)) return [];
+  const pairing = getFinalsSemifinalPairing(t);
+  const out = [];
+  Object.keys(t.schedule.matches).forEach(key => {
+    const entry = t.schedule.matches[key];
+    const parts = key.split(":");
+    let m = null;
+    if(parts[0] === "RR"){
+      const g = t.groups.find(gg => gg.id === parts[1]);
+      if(!g) return;
+      const slot = Number(parts[2]);
+      const pair = finalsScheduledPairs(t, g)[slot];
+      if(!pair) return;
+      const ex = state.matches.find(x => x.tournamentId === t.id && x.bracket === "rr" && x.group === g.id && x.slot === slot) || null;
+      m = {round: "RR", slotIndex: slot, group: g, groupName: g.name, a: pair[0], b: pair[1], existingMatch: ex};
+    } else if(parts[0] === "SF"){
+      const i = Number(parts[1]);
+      m = {round: "SF", slotIndex: i, a: pairing ? pairing[i].a : null, b: pairing ? pairing[i].b : null, existingMatch: finalsMainMatch(t, "SF", i)};
+    } else if(parts[0] === "F"){
+      const w0 = finalsMainMatch(t, "SF", 0), w1 = finalsMainMatch(t, "SF", 1);
+      m = {round: "F", slotIndex: 0, a: w0 ? w0.winnerId : null, b: w1 ? w1.winnerId : null, existingMatch: finalsMainMatch(t, "F", 0)};
+    }
+    if(!m) return;
+    m.slotA = m.a ? {type: "player", playerId: m.a} : {type: "empty"};
+    m.slotB = m.b ? {type: "player", playerId: m.b} : {type: "empty"};
+    m.status = m.existingMatch ? "played" : (m.a && m.b ? "ready" : "waiting");
+    out.push({t, key, entry, m, dateMs: scheduleDateMs(t, entry.day)});
+  });
+  return out;
+}
+function simulateFinalsItem(item){
+  const {t, m} = item;
+  const probA = simulateMatchProbability(m.a, m.b, t.surface, tournamentDateMs(t));
+  const bestOf5 = m.round === "RR" ? false : isBestOf5Match(t, m.round, "main");
+  const {aWinsMatch, sets} = simulateMatchScoreline(probA, bestOf5);
+  const rec = {
+    id: uid("m"), tournamentId: t.id, bracket: m.round === "RR" ? "rr" : "main", round: m.round, slot: m.slotIndex,
+    playerAId: m.a, playerBId: m.b, winnerId: aWinsMatch ? m.a : m.b, walkover: false, sets, createdAt: Date.now(),
+    scheduledDate: isoLocal(item.dateMs)
+  };
+  if(m.round === "RR") rec.group = m.group.id;
+  state.matches.push(rec);
+}
+function afterFinalsChange(t){
+  saveState();
+  if(currentBracketTournamentId === t.id && viewShown("view-bracket")) renderFinalsDraw(t);
+  renderRankings();
+  renderSchedulesUI();
+}
+function buildFinalsScheduledRow(item){
+  const {t, m, entry} = item;
+  const row = el("div", {class: "sch-match status-" + m.status});
+  const head = el("div", {class: "sch-line"});
+  head.appendChild(el("div", {class: "sch-time", html: '<b>' + fmtClock(entry.time) + '</b><span>' + escapeHtml(entry.court || "") + '</span>'}));
+  const roundCell = el("div", {class: "sch-round"}, [m.round === "RR" ? "RR · " + m.groupName.replace(/^Group\s*/i, "Grp ") : (ROUND_LABELS[m.round] || m.round)]);
+  if(m.status === "ready"){
+    const h2h = el("button", {type: "button", class: "h2h-inline-badge sch-h2h", title: "View head-to-head record"}, ["H2H"]);
+    h2h.addEventListener("click", (e) => { e.stopPropagation(); openH2HPopup(m.a, m.b); });
+    roundCell.appendChild(h2h);
+  }
+  head.appendChild(roundCell);
+  const ex = m.existingMatch;
+  const lab = (slot) => slot.type === "player" ? playerLinkHTML(playerById(slot.playerId)) + (seedNumberForPlayer(t, slot.playerId) ? ' <span class="sch-seed">(' + seedNumberForPlayer(t, slot.playerId) + ')</span>' : "") : '<span class="tbd">TBD</span>';
+  head.appendChild(el("div", {class: "sch-players", html:
+    '<div class="sch-p' + (ex && ex.winnerId === m.a ? " w" : "") + '">' + lab(m.slotA) + '</div>' +
+    '<div class="sch-p' + (ex && ex.winnerId === m.b ? " w" : "") + '">' + lab(m.slotB) + '</div>'}));
+  const right = el("div", {class: "sch-result"});
+  if(ex){
+    right.innerHTML = renderScoreboardHTML(ex);
+    const clr = el("button", {type: "button", class: "btn btn-small btn-ghost", title: "Clear this result"}, ["Clear"]);
+    clr.addEventListener("click", () => {
+      if(!confirm("Clear this result?" + (m.round === "SF" ? " The Final will be cleared too." : ""))) return;
+      state.matches = state.matches.filter(x => x.id !== ex.id);
+      if(m.round === "SF") state.matches = state.matches.filter(x => !(x.tournamentId === t.id && (x.bracket || "main") === "main" && x.round === "F"));
+      afterFinalsChange(t);
+    });
+    right.appendChild(clr);
+  } else if(m.status === "ready"){
+    right.appendChild(el("span", {class: "sch-pending"}, ["Enter score"]));
+  } else {
+    right.appendChild(el("span", {class: "sch-pending muted"}, [m.round === "RR" ? "Awaiting players" : "Awaiting " + (m.round === "SF" ? "group stage" : "semifinals")]));
+  }
+  head.appendChild(right);
+  row.appendChild(head);
+  if(m.status === "ready"){
+    const bestOf5 = m.round === "RR" ? false : isBestOf5Match(t, m.round, "main");
+    const form = buildFinalsScoreForm((aWon, sets) => {
+      const rec = {
+        id: uid("m"), tournamentId: t.id, bracket: m.round === "RR" ? "rr" : "main", round: m.round, slot: m.slotIndex,
+        playerAId: m.a, playerBId: m.b, winnerId: aWon ? m.a : m.b, walkover: false, sets, createdAt: Date.now(),
+        scheduledDate: isoLocal(item.dateMs)
+      };
+      if(m.round === "RR") rec.group = m.group.id;
+      state.matches.push(rec);
+      afterFinalsChange(t);
+    }, bestOf5);
+    form.classList.add("sch-form");
+    row.appendChild(form);
+  }
+  return row;
 }
 
 function renderSchedulesUI(){
