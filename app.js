@@ -5728,8 +5728,15 @@ function playerLabelForSlot(t, slot){
   if(slot.type === "bye") return '<span class="tbd">Bye</span>';
   const p = playerById(slot.playerId);
   if(!p) return '<span class="tbd">TBD</span>';
+  // Same tags the draw uses: seed number, WC, PR, Q, LL -> "(3)", "(WC)", "(Q)", "(3, WC)"
+  const tags = [];
   const seed = seedNumberForPlayer(t, slot.playerId);
-  return playerLinkHTML(p) + (seed ? ' <span class="sch-seed">(' + seed + ')</span>' : "");
+  if(seed) tags.push(String(seed));
+  if(isMainDrawWildCard(t, slot.playerId)) tags.push("WC");
+  if(isMainDrawProtectedRanking(t, slot.playerId)) tags.push("PR");
+  if(isMainDrawQualifier(t, slot.playerId)) tags.push("Q");
+  if(isLuckyLoser(t, slot.playerId)) tags.push("LL");
+  return playerLinkHTML(p) + (tags.length ? ' <span class="sch-seed">(' + tags.join(", ") + ')</span>' : "");
 }
 
 // Every scheduled main-draw match of a tournament, with its live bracket state attached.
