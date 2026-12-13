@@ -1971,3 +1971,43 @@ tr.race-cut td{border-bottom:2px solid var(--lime) !important;}
 .race-chip .flag-img{width:24px; height:24px; object-fit:cover; border-radius:50%; border:2px solid #C9D3E8; margin:0;}
 .race-nm{flex:1; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
 .race-pts{font-variant-numeric:tabular-nums; color:var(--ink-soft); font-size:13px;}
+
+/* ---------- Schedule + Scores page ---------- */
+.scores-bar{display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:20px; padding:12px 14px; background:#F1F4FA; border-radius:6px;}
+.scores-bar input[type="date"]{min-width:150px;}
+.scores-day-title{font-family:'Inter','DM Sans',sans-serif; font-style:italic; font-weight:900; text-transform:uppercase; color:var(--g); font-size:20px; margin:0 auto 0 10px;}
+.sch-hint{color:var(--ink-soft); font-size:13px; margin-left:6px;}
+.sch-tour{background:#fff; border:1px solid var(--line); border-top:4px solid var(--hard); border-radius:6px; margin-bottom:22px; overflow:hidden;}
+.sch-tour.surface-clay-card{border-top-color:var(--clay);} .sch-tour.surface-grass-card{border-top-color:var(--grass);}
+.sch-tour-head{display:flex; justify-content:space-between; align-items:flex-start; gap:16px; padding:14px 18px; border-bottom:1px solid var(--line);}
+.sch-tour-head h3{font-family:'Inter','DM Sans',sans-serif; font-style:italic; font-weight:900; text-transform:uppercase; font-size:22px; color:var(--g); margin:6px 0 2px;}
+.sch-tour-side{display:flex; align-items:center; gap:12px; font-size:13px; color:var(--ink-soft);}
+.sch-court{background:var(--g); color:#fff; font-size:12px; font-weight:700; letter-spacing:.05em; text-transform:uppercase; padding:6px 18px;}
+.sch-match{border-bottom:1px solid var(--line); padding:10px 18px;}
+.sch-match:last-child{border-bottom:0;}
+.sch-line{display:grid; grid-template-columns:110px 54px 1fr auto; gap:16px; align-items:center;}
+.sch-time{display:flex; flex-direction:column; line-height:1.25;}
+.sch-time b{font-size:15px; color:var(--g); font-variant-numeric:tabular-nums;}
+.sch-time span{font-size:11px; color:var(--ink-soft);}
+.sch-round{font-size:12px; font-weight:700; color:var(--ink-soft); text-transform:uppercase;}
+.sch-p{font-size:14.5px; line-height:1.7;}
+.sch-p.w{font-weight:700;}
+.sch-p .flag-img{width:20px; height:20px; object-fit:cover; border-radius:50%; border:1.5px solid #C9D3E8; margin-right:8px; vertical-align:middle;}
+.sch-seed{color:var(--ink-soft); font-size:12px;}
+.tbd{color:var(--ink-soft); font-style:italic;}
+.sch-result{display:flex; align-items:center; gap:10px;}
+.sch-pending{font-size:12px; font-weight:600; color:var(--ball);}
+.sch-form{margin:8px 0 0 180px; border:0; padding:0;}
+.sch-day{margin-bottom:22px;}
+.sch-day-head{font-family:'Inter','DM Sans',sans-serif; font-style:italic; font-weight:900; text-transform:uppercase; color:var(--g); font-size:15px; border-bottom:2px solid var(--g); padding-bottom:6px; margin-bottom:4px;}
+.sch-edit-row{display:grid; grid-template-columns:110px 150px 50px 1fr auto 210px; gap:12px; align-items:center; padding:7px 0; border-bottom:1px solid var(--line); font-size:14px;}
+.sch-edit-row input,.sch-edit-row select{padding:5px 8px; font-size:13px; min-width:0; width:100%;}
+.sch-players-inline .vs{color:var(--ink-soft); font-size:12px; margin:0 6px;}
+.sch-players-inline .flag-img{width:18px; height:18px; object-fit:cover; border-radius:50%; margin-right:6px; vertical-align:middle; border:1.5px solid #C9D3E8;}
+.sch-inline-result .scoreboard{display:inline-flex;}
+@media (max-width:900px){.sch-line{grid-template-columns:1fr; gap:6px;} .sch-form{margin-left:0;} .sch-edit-row{grid-template-columns:1fr 1fr;}}
+.sch-edit-row{grid-template-columns:132px 140px 50px 1fr auto 200px;}
+.sch-edit-row input[type="time"]{font-size:12.5px; padding:5px 6px;}
+.tab{padding:0 11px; font-size:13px;}
+#global-search-wrap{width:150px; min-width:120px;}
+.scores-bar .btn-ghost{color:var(--ball);}

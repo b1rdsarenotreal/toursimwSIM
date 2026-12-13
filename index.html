@@ -22,6 +22,7 @@
     </div>
     <nav class="tabs" id="tabs">
       <button class="tab active" data-view="home">Home</button>
+      <button class="tab" data-view="scores">Scores</button>
       <button class="tab" data-view="rankings">Rankings</button>
       <button class="tab" data-view="players">Players</button>
       <button class="tab" data-view="tournaments">Tournaments</button>
@@ -51,6 +52,11 @@
   <!-- RANKINGS -->
   <section class="view" id="view-home">
     <div id="home-body"></div>
+  </section>
+
+  <section class="view hidden" id="view-scores">
+    <div class="view-head"><h2>Scores &amp; Schedule</h2></div>
+    <div id="scores-body"></div>
   </section>
 
   <section class="view hidden" id="view-rankings">
@@ -307,6 +313,7 @@
     <div class="bracket-subnav" id="bracket-subnav">
       <button class="subtab active" data-bracket-tab="draw">Draw</button>
       <button class="subtab hidden" data-bracket-tab="qual" id="bracket-subnav-qual">Qualifying Draw</button>
+      <button class="subtab" data-bracket-tab="schedule">Schedule</button>
       <button class="subtab" data-bracket-tab="entry">Entry List</button>
     </div>
 
@@ -327,6 +334,10 @@
         <h3>Qualifying Draw</h3>
       </div>
       <div class="bracket-wrap" id="qual-bracket-wrap"></div>
+    </div>
+
+    <div class="bracket-subpage hidden" id="bracket-subpage-schedule">
+      <div id="schedule-body"></div>
     </div>
 
     <div class="bracket-subpage hidden" id="bracket-subpage-entry">
