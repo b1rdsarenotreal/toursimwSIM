@@ -1828,3 +1828,57 @@ main.wrap:has(#view-bracket:not(.hidden)){max-width:none; padding-left:32px; pad
 /* Banner buttons */
 #bracket-head .controls .btn-danger{background:transparent !important; border:1px solid #6E7DC4 !important; color:#F5CDBE !important;}
 #bracket-head .controls .btn-danger:hover{background:var(--clay) !important; border-color:var(--clay) !important; color:#fff !important;}
+
+/* ---------- Tournaments: weekly card grid ---------- */
+.tweek{margin-bottom:34px;}
+.tweek-head{font-family:'Inter','DM Sans',sans-serif; font-style:italic; font-weight:900; font-size:15px; text-transform:uppercase; color:var(--g); padding-bottom:8px; border-bottom:2px solid var(--g); margin-bottom:16px;}
+.tgrid{display:grid; grid-template-columns:repeat(auto-fill,minmax(330px,1fr)); gap:18px;}
+.tcard{background:#fff; border:1px solid var(--line); border-top:4px solid var(--hard); border-radius:6px; padding:16px 18px 14px; display:flex; flex-direction:column; gap:8px; transition:box-shadow .15s, border-color .15s;}
+.tcard:hover{border-color:#B7C2DE; box-shadow:0 8px 22px -12px rgba(16,26,82,.35);}
+.surface-hard-card{border-top-color:var(--hard);}
+.surface-clay-card{border-top-color:var(--clay);}
+.surface-grass-card{border-top-color:var(--grass);}
+.tcard-bye{border-style:dashed; border-top-style:dashed; border-top-width:1px; background:#F6F8FC; color:var(--ink-soft);}
+.tc-top{display:flex; gap:6px; align-items:center;}
+.tc-draw{margin-left:auto; font-size:12px; color:var(--ink-soft);}
+.tc-name{margin:2px 0 0; font-family:'Inter','DM Sans',sans-serif; font-style:italic; font-weight:900; font-size:21px; line-height:1.1; color:var(--g); text-transform:uppercase;}
+.tc-name .tourney-name-link{font:inherit; color:inherit; text-transform:inherit; background:none; border:0; padding:0; cursor:pointer; text-align:left;}
+.tc-name .tourney-name-link:hover{color:var(--ball);}
+.tc-loc{font-size:13px; color:var(--ink-soft); margin-top:-4px;}
+.tc-champ{display:flex; align-items:center; gap:10px; flex-wrap:wrap; padding:10px 12px; background:#F1F4FA; border-radius:5px; font-weight:700; color:var(--g); margin-top:4px;}
+.tc-champ .flag-img{width:26px; height:26px; object-fit:cover; border-radius:50%; border:2px solid #C9D3E8; margin-right:8px; vertical-align:middle;}
+.tc-champ.tc-live,.tc-champ.tc-none{font-weight:500; color:var(--ink-soft);}
+.tc-label{font-size:10.5px; font-weight:700; color:var(--ink-soft); text-transform:uppercase; letter-spacing:.04em; min-width:112px; flex-shrink:0; white-space:nowrap;}
+.tc-champ .tc-label{min-width:0; margin-right:2px;}
+.tc-bar{flex:1; min-width:70px; height:6px; background:#DDE3F1; border-radius:3px; overflow:hidden;}
+.tc-bar i{display:block; height:100%; background:var(--ball);}
+.tc-pct{font-size:12px;}
+.tc-res{display:flex; flex-direction:column; gap:5px; font-size:13px;}
+.tc-res-row{display:flex; gap:10px; align-items:baseline;}
+.tc-res-row .flag-img{width:16px; height:11px; margin-right:5px; border-radius:2px;}
+.tc-sep{color:var(--ink-soft);}
+.tc-actions{display:flex; gap:6px; margin-top:auto; padding-top:10px; border-top:1px solid var(--line);}
+
+/* ---------- Tournament page: stats strip, seeds, jump bar, connectors ---------- */
+.tb-stats{display:flex; flex-wrap:wrap; gap:0; margin-top:18px; border-top:1px solid rgba(255,255,255,.16); padding-top:14px;}
+.tb-stat{padding:0 28px 0 0; margin-right:28px; border-right:1px solid rgba(255,255,255,.16);}
+.tb-stat:last-child{border-right:0;}
+.tb-stat span{display:block; font-size:11px; font-weight:600; color:#B9C3EE; text-transform:uppercase; letter-spacing:.05em;}
+.tb-stat b{display:block; font-family:'Inter','DM Sans',sans-serif; font-style:italic; font-weight:900; font-size:20px; color:#fff; margin-top:2px; text-transform:capitalize;}
+.tb-stat b .name-link{color:#fff;}
+.tb-stat b .flag-img{width:22px; height:22px; border-radius:50%; object-fit:cover; border:2px solid #4A5AA8; margin-right:8px; vertical-align:-5px;}
+#bracket-head .defending-champ-line{border-top:0; padding-top:0; margin-top:12px;}
+
+.seed-index-grid{columns:2; column-gap:40px; border:1px solid var(--line); border-radius:6px; padding:10px 18px; background:#fff;}
+.seed-index-row{padding:6px 0; border-bottom:1px solid #EDF0F7; align-items:center;}
+.seed-index-num{font-family:'Inter','DM Sans',sans-serif; font-style:italic; font-weight:900; color:var(--ball); font-size:14px;}
+.seed-index-name .flag-img{width:20px; height:20px; object-fit:cover; border-radius:50%; border:1.5px solid #C9D3E8; margin-right:8px; vertical-align:middle;}
+
+.bracket-wrap{position:relative;}
+.bracket-links{position:absolute; left:-20px; top:0; pointer-events:none; overflow:visible;}
+.bracket-links path{fill:none; stroke:#B7C2DE; stroke-width:1.5; shape-rendering:crispEdges;}
+
+.round-jump{display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin:6px 0 4px; padding:10px 12px; background:#F1F4FA; border-radius:6px; position:sticky; top:56px; z-index:20;}
+.rj-label{font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.05em; color:var(--ink-soft); margin-right:6px;}
+.rj-btn{font-family:inherit; font-size:12.5px; font-weight:600; background:#fff; border:1px solid #CBD3E6; color:var(--g); border-radius:99px; padding:4px 12px; cursor:pointer;}
+.rj-btn:hover{background:var(--g); color:#fff; border-color:var(--g);}

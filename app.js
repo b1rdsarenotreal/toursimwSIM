@@ -2712,10 +2712,8 @@ function renderTournaments(){
   });
   const weeks = Array.from(byWeek.keys()).sort((a,b) => b - a);
 
-  let html = '<div class="calendar-scroll"><table class="calendar-table"><thead><tr>' +
-    '<th>Week</th><th>Tournament</th><th>Champion</th><th>Runner-up</th><th>Semifinalists</th><th>Quarterfinalists</th>' +
-    '</tr></thead><tbody>';
-
+  const namesInline = (arr) => arr.map(p => playerLinkHTML(p)).join('<span class="tc-sep">, </span>');
+  let html = "";
   weeks.forEach(wk => {
     const items = byWeek.get(wk).sort((a,b) => {
       if(a.kind !== b.kind) return a.kind === "bye" ? 1 : -1;
@@ -2727,36 +2725,40 @@ function renderTournaments(){
       const nameB = b.kind === "tournament" ? b.data.name : "";
       return nameA.localeCompare(nameB);
     });
-    items.forEach((item, idx) => {
-      html += '<tr class="' + (idx === 0 ? "cal-week-start" : "") + '">';
-      if(idx === 0){
-        html += '<td class="cal-week" rowspan="' + items.length + '">' + formatWeekDate(wk) + '</td>';
-      }
+    html += '<section class="tweek"><h3 class="tweek-head">' + formatWeekDate(wk) + '</h3><div class="tgrid">';
+    items.forEach(item => {
       if(item.kind === "bye"){
         const bw = item.data;
-        html += '<td class="cal-tourney-cell">' +
-          '<div class="cal-tourney-name cal-bye-name">Bye Week</div>' +
-          (bw.note ? '<div class="cal-tourney-location">' + escapeHtml(bw.note) + '</div>' : "") +
-          '<div class="cal-tourney-actions">' +
-            '<button class="btn btn-small btn-danger" data-delete-byeweek="' + bw.id + '">Delete</button>' +
-          '</div>' +
-        '</td>';
-        html += '<td colspan="4"><span class="cal-inprogress">No tournament this week</span></td>';
-      } else {
-        const t = item.data;
-        const {champion, runnerUp, semifinalists, quarterfinalists} = getTournamentResultsByRound(t);
-        const played = matchesForTournament(t.id).length > 0;
-        html += '<td class="cal-tourney-cell">' + tournamentCellHTML(t) + '</td>';
-        html += '<td>' + (champion.length ? playersListHTML(champion) : (played ? '<span class="cal-inprogress">In progress</span>' : "—")) + '</td>';
-        html += '<td>' + playersListHTML(runnerUp) + '</td>';
-        html += '<td>' + playersListHTML(semifinalists) + '</td>';
-        html += '<td>' + playersListHTML(quarterfinalists) + '</td>';
+        html += '<article class="tcard tcard-bye"><div class="tc-name">Bye Week</div>' +
+          (bw.note ? '<div class="tc-loc">' + escapeHtml(bw.note) + '</div>' : '<div class="tc-loc">No tournament this week</div>') +
+          '<div class="tc-actions"><button class="btn btn-small btn-danger" data-delete-byeweek="' + bw.id + '">Delete</button></div></article>';
+        return;
       }
-      html += '</tr>';
+      const t = item.data;
+      const {champion, runnerUp, semifinalists, quarterfinalists} = getTournamentResultsByRound(t);
+      const played = matchesForTournament(t.id).filter(m => (m.bracket || "main") === "main").length;
+      const total = Math.max(1, (t.drawSize || 32) - 1);
+      const pct = Math.min(100, Math.round(played / total * 100));
+      let champHTML;
+      if(champion.length) champHTML = '<div class="tc-champ"><span class="tc-label">Champion</span>' + namesInline(champion) + '</div>';
+      else if(played) champHTML = '<div class="tc-champ tc-live"><span class="tc-label">In progress</span><span class="tc-bar"><i style="width:' + pct + '%"></i></span><span class="tc-pct">' + played + ' of ' + total + ' matches</span></div>';
+      else champHTML = '<div class="tc-champ tc-none"><span class="tc-label">Not started</span></div>';
+      const resRow = (label, arr) => arr && arr.length ? '<div class="tc-res-row"><span class="tc-label">' + label + '</span><span>' + namesInline(arr) + '</span></div>' : "";
+      html += '<article class="tcard surface-' + t.surface + '-card">' +
+        '<div class="tc-top"><span class="level-tag ' + (LEVEL_TAG_CLASSES[t.level] || "") + '">' + escapeHtml(LEVEL_LABELS[t.level] || t.level) + '</span>' +
+        '<span class="surface-tag surface-' + t.surface + '">' + t.surface + '</span><span class="tc-draw">Draw of ' + t.drawSize + '</span></div>' +
+        '<h4 class="tc-name"><button class="tourney-name-link" data-open-tourney-history="' + escapeHtml(t.name) + '">' + escapeHtml(t.name) + '</button></h4>' +
+        (t.location ? '<div class="tc-loc">' + escapeHtml(t.location) + '</div>' : '') +
+        champHTML +
+        '<div class="tc-res">' + resRow("Runner-up", runnerUp) + resRow("Semifinalists", semifinalists) + resRow("Quarterfinalists", quarterfinalists) + '</div>' +
+        '<div class="tc-actions">' +
+          '<button class="btn btn-small btn-primary" data-open-bracket="' + t.id + '">Draw</button>' +
+          '<button class="btn btn-small btn-ghost" data-edit-tournament="' + t.id + '">Edit</button>' +
+          '<button class="btn btn-small btn-danger" data-delete-tournament="' + t.id + '">Delete</button>' +
+        '</div></article>';
     });
+    html += '</div></section>';
   });
-
-  html += '</tbody></table></div>';
   list.innerHTML = html;
 }
 
@@ -3802,7 +3804,20 @@ function renderBracketPage(){
     ]),
     defChamp && defChamp.player ? el("div", {class:"defending-champ-line", html:
       '\uD83C\uDFC6 Defending Champion: ' + playerLinkHTML(defChamp.player) + ' (' + defChamp.edition.year + ')'
-    }) : null
+    }) : null,
+    (() => {
+      const res = getTournamentResultsByRound(t);
+      const played = matchesForTournament(t.id).filter(m => (m.bracket || "main") === "main").length;
+      const total = Math.max(1, t.drawSize - 1);
+      const stat = (label, valueHTML) => '<div class="tb-stat"><span>' + label + '</span><b>' + valueHTML + '</b></div>';
+      return el("div", {class:"tb-stats", html:
+        stat("Level", escapeHtml(LEVEL_LABELS[t.level] || t.level)) +
+        stat("Surface", escapeHtml(t.surface)) +
+        stat("Draw", String(t.drawSize)) +
+        stat("Matches", played + " / " + total) +
+        stat(res.champion.length ? "Champion" : "Status", res.champion.length ? playerLinkHTML(res.champion[0]) : (played ? "In progress" : "Not started"))
+      });
+    })()
   ].filter(Boolean)));
   const controls = el("div", {class:"controls"});
   const sizeLabel = el("label", {}, ["Draw size"]);
@@ -4235,6 +4250,7 @@ function layoutBracketColumns(wrap, rounds, cardBuilder, titleFor){
   let prevCenters = null;
   let maxBottom = 0;
   const cols = [];
+  const allCenters = [];
 
   rounds.forEach((roundObj, r) => {
     const col = el("div", {class:"bracket-round"});
@@ -4288,9 +4304,35 @@ function layoutBracketColumns(wrap, rounds, cardBuilder, titleFor){
       });
     }
     prevCenters = centers;
+    allCenters.push(centers);
   });
 
   cols.forEach(col => { col.style.height = maxBottom + "px"; });
+
+  // Connector lines: from each pair of feeder cards into the card they
+  // feed, drawn in the gap to the left of every column after the first.
+  const GAP = 20;
+  const NS = "http://www.w3.org/2000/svg";
+  for(let r = 1; r < cols.length; r++){
+    const pc = allCenters[r-1], cc = allCenters[r];
+    if(!pc || !cc) continue;
+    let d = "";
+    cc.forEach((c, i) => {
+      const p1 = pc[i*2], p2 = pc[i*2+1];
+      if(p1 === undefined || p2 === undefined) return;
+      const mid = GAP / 2;
+      d += "M0 " + p1 + "H" + mid + "M0 " + p2 + "H" + mid + "M" + mid + " " + p1 + "V" + p2 + "M" + mid + " " + c + "H" + GAP;
+    });
+    const svg = document.createElementNS(NS, "svg");
+    svg.setAttribute("class", "bracket-links");
+    svg.setAttribute("width", GAP);
+    svg.setAttribute("height", maxBottom);
+    svg.setAttribute("viewBox", "0 0 " + GAP + " " + maxBottom);
+    const path = document.createElementNS(NS, "path");
+    path.setAttribute("d", d);
+    svg.appendChild(path);
+    cols[r].insertBefore(svg, cols[r].firstChild);
+  }
 }
 
 function renderQualBracketRounds(t){
@@ -4906,6 +4948,25 @@ function renderBracketRounds(t){
 
   renderOlympicsBronzeSection(t, container);
   renderSeedIndex(t);
+  renderRoundJump(container);
+}
+
+// Quick-jump bar for sectioned (64+) draws: scrolls to Finals / a half / a section.
+function renderRoundJump(container){
+  const old = $("#round-jump");
+  if(old) old.remove();
+  const targets = Array.from(container.querySelectorAll(".bracket-section-title, .bracket-half-heading"));
+  if(targets.length < 3) return;
+  const bar = el("div", {class:"round-jump", id:"round-jump"});
+  bar.appendChild(el("span", {class:"rj-label"}, ["Jump to"]));
+  targets.forEach(node => {
+    const label = node.textContent.trim();
+    if(!label) return;
+    const b = el("button", {type:"button", class:"rj-btn"}, [label]);
+    b.addEventListener("click", () => node.scrollIntoView({behavior:"smooth", block:"start"}));
+    bar.appendChild(b);
+  });
+  container.insertBefore(bar, container.firstChild);
 }
 
 // Appends the Bronze Medal Match section right after the main draw —
