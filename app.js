@@ -3102,13 +3102,42 @@ function persistMatchResult(t, m, winnerPlayerId, sets, walkover, bracketType){
     scheduledDate: (bracketType !== "qual" && t.schedule && t.schedule.matches && t.schedule.matches[m.round + ":" + m.slotIndex])
       ? isoLocal(scheduleDateMs(t, t.schedule.matches[m.round + ":" + m.slotIndex].day)) : undefined
   });
+  if(persistDefer > 0){ persistTouched.set(t.id, bracketType); return; }
+  finishPersist(t, bracketType);
+}
+
+// Only redraw what's on screen: the bracket, rankings and other pages are
+// rebuilt when you navigate to them (switchView / openBracket do that).
+let persistDefer = 0;
+const persistTouched = new Map();
+function viewShown(id){ const v = $(id); return !!v && !v.classList.contains("hidden"); }
+function finishPersist(t, bracketType){
   if(bracketType !== "qual") autoScheduleNextRound(t);
   saveState();
-  withScrollPreserved(() => {
-    if(bracketType === "qual") renderQualBracketRounds(t);
-    else renderBracketRounds(t);
-  });
-  renderRankings();
+  if(viewShown("#view-bracket") && currentBracketTournamentId === t.id){
+    withScrollPreserved(() => {
+      if(bracketType === "qual") renderQualBracketRounds(t);
+      else renderBracketRounds(t);
+    });
+  }
+  if(viewShown("#view-rankings")) renderRankings();
+  renderSchedulesUI();
+}
+// Run several result entries as one batch: one save and one redraw at the end.
+function runPersistBatch(fn){
+  persistDefer++;
+  try{ fn(); } finally { persistDefer--; }
+  if(persistDefer > 0 || !persistTouched.size) return;
+  const touched = Array.from(persistTouched.entries());
+  persistTouched.clear();
+  touched.forEach(([id, bt]) => { const tt = tournamentById(id); if(tt && bt !== "qual") autoScheduleNextRound(tt); });
+  saveState();
+  const cur = touched.find(([id]) => id === currentBracketTournamentId);
+  if(cur && viewShown("#view-bracket")){
+    const tt = tournamentById(cur[0]);
+    withScrollPreserved(() => { if(cur[1] === "qual") renderQualBracketRounds(tt); else renderBracketRounds(tt); });
+  }
+  if(viewShown("#view-rankings")) renderRankings();
   renderSchedulesUI();
 }
 
@@ -5779,8 +5808,15 @@ function renderScoresPage(){
   const list = allScheduledMatches();
   // Tournaments whose next round is ready to be put on the schedule
   const needs = [];
+  const mainCounts = new Map();
+  state.matches.forEach(mm => { if((mm.bracket || "main") === "main") mainCounts.set(mm.tournamentId, (mainCounts.get(mm.tournamentId) || 0) + 1); });
   state.tournaments.forEach(tt => {
     if(tt.level === "FINALS") return;
+    // Cheap checks first, so finished tournaments never have their bracket rebuilt.
+    const entries = tt.bracketEntries || [];
+    const nPlayers = entries.filter(e => e.type === "player").length;
+    if(nPlayers < 2 || entries.some(e => e.type === "empty")) return;
+    if((mainCounts.get(tt.id) || 0) >= nPlayers - 1) return;
     const nx = nextSchedulableRound(tt);
     if(nx && nx.round) needs.push({t: tt, nx});
   });
@@ -5836,13 +5872,15 @@ function renderScoresPage(){
   simBtn.disabled = readyCount === 0;
   simBtn.addEventListener("click", () => {
     if(!confirm("Simulate the " + readyCount + " unplayed match" + (readyCount === 1 ? "" : "es") + " scheduled for this day?")) return;
-    todays.slice().sort((x, y) => (x.entry.time || "").localeCompare(y.entry.time || "")).forEach(x => {
-      const rounds = computeBracket(x.t);
-      const rd = rounds.find(r => r.round === x.m.round);
-      const fresh = rd ? rd.matches[x.m.slotIndex] : null;
-      if(fresh && fresh.status === "ready" && fresh.slotA.type === "player" && fresh.slotB.type === "player"){
-        simulateAndPersistMatch(x.t, fresh, "main");
-      }
+    runPersistBatch(() => {
+      todays.slice().sort((x, y) => (x.entry.time || "").localeCompare(y.entry.time || "")).forEach(x => {
+        const rounds = computeBracket(x.t);
+        const rd = rounds.find(r => r.round === x.m.round);
+        const fresh = rd ? rd.matches[x.m.slotIndex] : null;
+        if(fresh && fresh.status === "ready" && fresh.slotA.type === "player" && fresh.slotB.type === "player"){
+          simulateAndPersistMatch(x.t, fresh, "main");
+        }
+      });
     });
     renderScoresPage();
   });
