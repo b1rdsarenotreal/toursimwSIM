@@ -193,7 +193,7 @@ function renderResultsStrip(){
   const host = $("#results-strip-items");
   if(!wrap || !host || !state) return;
   const recent = state.matches.filter(m => !m.walkover && m.sets && m.sets.length && m.winnerId).slice(-8).reverse();
-  if(recent.length === 0){ wrap.classList.add("hidden"); host.innerHTML = ""; return; }
+  if(recent.length === 0){ wrap.classList.add("hidden"); host.innerHTML = ""; const hh = $("#home-scores-items"); if(hh) hh.innerHTML = '<p class="empty-note">No results yet.</p>'; renderHome(); return; }
   host.innerHTML = recent.map(m => {
     const t = tournamentById(m.tournamentId);
     const winId = m.winnerId;
@@ -213,6 +213,72 @@ function renderResultsStrip(){
       row(winId, winSc, true) + row(loseId, loseSc, false) + '</button>';
   }).join("");
   wrap.classList.remove("hidden");
+  const hh = $("#home-scores-items");
+  if(hh) hh.innerHTML = host.innerHTML;
+  renderHome();
+}
+
+/* ---------------- Home page ---------------- */
+function renderHome(){
+  const root = $("#home-body");
+  if(!root || !state || $("#view-home").classList.contains("hidden")) return;
+  // Latest completed tournament
+  const done = state.tournaments.map(t => ({t, res: getTournamentResultsByRound(t)}))
+    .filter(x => x.res.champion.length)
+    .sort((a, b) => tournamentDateMs(b.t) - tournamentDateMs(a.t));
+  const live = state.tournaments.filter(t => matchesForTournament(t.id).length > 0 && !getTournamentResultsByRound(t).champion.length)
+    .sort((a, b) => tournamentDateMs(b) - tournamentDateMs(a));
+
+  let heroHTML = '<div class="hero-empty"><h2>Welcome to the WATP Tour</h2><p>Add players and tournaments to get started.</p></div>';
+  if(done.length){
+    const {t, res} = done[0];
+    const champ = res.champion[0];
+    const fm = state.matches.find(m => m.tournamentId === t.id && m.round === "F" && (m.bracket || "main") === "main" && m.winnerId);
+    let scoreTxt = "";
+    if(fm && fm.sets && fm.sets.length){
+      const aWon = fm.playerAId === fm.winnerId;
+      scoreTxt = fm.sets.map(x => aWon ? x.a + "-" + x.b : x.b + "-" + x.a).join("  ");
+    }
+    const runner = res.runnerUp[0];
+    heroHTML = '<div class="hero-card surface-' + t.surface + '-hero">' +
+      '<div class="hero-kicker">Latest champion</div>' +
+      '<div class="hero-name">' + flagImgHTML(champ.country) + '<span class="name-link" data-open-player="' + champ.id + '">' + escapeHtml(champ.name) + '</span></div>' +
+      '<div class="hero-sub">' + escapeHtml(t.name) + ' &middot; ' + escapeHtml(LEVEL_LABELS[t.level] || t.level) + ' &middot; ' + escapeHtml(t.surface) + '</div>' +
+      (runner ? '<div class="hero-final">def. ' + escapeHtml(runner.name) + (scoreTxt ? ' <span class="hero-score">' + escapeHtml(scoreTxt) + '</span>' : '') + '</div>' : '') +
+      '<button class="btn hero-btn" data-open-bracket="' + t.id + '">View draw</button></div>';
+  }
+
+  // Top 10
+  const asOf = mondayOf(getLatestActiveDate());
+  const totals = computeRankingsAsOf(asOf);
+  const top = state.players.filter(p => !isPlayerRetiredAsOf(p, asOf))
+    .map(p => ({p, st: totals.get(p.id) || {points:0, titles:0}}))
+    .filter(r => r.st.points > 0)
+    .sort((a, b) => b.st.points - a.st.points || a.p.name.localeCompare(b.p.name))
+    .slice(0, 10);
+  const topHTML = top.length ? '<table class="data-table home-top"><thead><tr><th class="rank-col">Rank</th><th>Player</th><th class="num-cell">Titles</th><th class="num-cell">Points</th></tr></thead><tbody>' +
+    top.map((r, i) => '<tr><td class="rank-col"><span class="rank-num' + (i < 3 ? ' top3' : '') + '">' + (i + 1) + '</span></td>' +
+      '<td><button class="player-link" data-open-player="' + r.p.id + '">' + flagImgHTML(r.p.country) + escapeHtml(r.p.name) + '</button></td>' +
+      '<td class="num-cell">' + r.st.titles + '</td><td class="points-cell num-cell">' + r.st.points.toLocaleString() + '</td></tr>').join("") +
+    '</tbody></table>' : '<p class="empty-note">No points on the board yet.</p>';
+
+  const liveHTML = live.length ? '<div class="home-cards">' + live.slice(0, 6).map(t => {
+    const played = matchesForTournament(t.id).filter(m => (m.bracket || "main") === "main").length;
+    const total = Math.max(1, t.drawSize - 1);
+    return '<button class="mini-card" data-open-bracket="' + t.id + '"><span class="mc-tags"><span class="level-tag ' + (LEVEL_TAG_CLASSES[t.level] || "") + '">' + escapeHtml(LEVEL_LABELS[t.level] || t.level) + '</span><span class="surface-tag surface-' + t.surface + '">' + t.surface + '</span></span>' +
+      '<b>' + escapeHtml(t.name) + '</b><span class="tc-bar"><i style="width:' + Math.min(100, Math.round(played / total * 100)) + '%"></i></span><small>' + played + ' of ' + total + ' matches</small></button>';
+  }).join("") + '</div>' : '<p class="empty-note">No tournaments in progress.</p>';
+
+  const champsHTML = done.length ? '<div class="champ-list">' + done.slice(0, 8).map(({t, res}) =>
+    '<div class="champ-row"><span class="champ-tour"><button class="tourney-name-link" data-open-bracket="' + t.id + '">' + escapeHtml(t.name) + '</button><small>' + escapeHtml(LEVEL_LABELS[t.level] || t.level) + '</small></span>' +
+    '<span class="champ-name">' + playerLinkHTML(res.champion[0]) + '</span></div>').join("") + '</div>' : '<p class="empty-note">No champions yet.</p>';
+
+  root.innerHTML = heroHTML +
+    '<div class="with-rail home-grid"><div class="rail-main">' +
+      '<div class="home-sec-head"><h3>Top 10</h3><button class="btn btn-small btn-ghost" data-view-link="rankings">Full rankings &rarr;</button></div>' + topHTML +
+      '<div class="home-sec-head"><h3>In progress</h3><button class="btn btn-small btn-ghost" data-view-link="tournaments">All tournaments &rarr;</button></div>' + liveHTML +
+      '<div class="home-sec-head"><h3>Recent champions</h3></div>' + champsHTML +
+    '</div><aside class="scores-rail"><h3>Scores</h3><div id="home-scores-items">' + ($("#results-strip-items") ? $("#results-strip-items").innerHTML : "") + '</div></aside></div>';
 }
 
 /* ---------------- Storage ---------------- */
@@ -1404,15 +1470,28 @@ function renderRankings(){
       : "";
     let breakdownRow = "";
     if(isExpanded){
-      breakdownRow = '<tr class="breakdown-row"><td colspan="6">' + renderBreakdownTableHTML(r.p.id, effectiveAsOf) + '</td></tr>';
+      breakdownRow = '<tr class="breakdown-row"><td colspan="9">' + renderBreakdownTableHTML(r.p.id, effectiveAsOf) + '</td></tr>';
+    }
+    let playedCell = "—", dropCell = "—", bestCell = "—";
+    if(isRolling){
+      const bd = computePlayerResultBreakdown(r.p.id, effectiveAsOf).entries;
+      playedCell = String(bd.filter(e => !e.isFinalsBonus).length);
+      const dropBefore = effectiveAsOf - 364 * MS_PER_DAY + 7 * MS_PER_DAY;
+      const drop = bd.filter(e => e.date <= dropBefore && e.counted !== false).reduce((a, e) => a + e.points, 0);
+      dropCell = drop > 0 ? '<span class="drop-pts">&minus;' + drop.toLocaleString() + '</span>' : '<span class="muted">0</span>';
+      const bestE = bd.filter(e => !e.isFinalsBonus).sort((a, b) => b.points - a.points)[0];
+      if(bestE) bestCell = '<b>' + (bestE.code === "W" ? "Champion" : escapeHtml(ROUND_LABELS[bestE.code] || bestE.code)) + '</b> <span class="muted">' + escapeHtml(abbreviateTournamentName(bestE.tournamentName)) + '</span>';
     }
     return '<tr' + (isRolling ? ' class="rank-row-clickable" data-toggle-breakdown="' + r.p.id + '"' : '') + '>' +
       '<td class="rank-col">' + toggleBtn + '<span class="' + rankClass + '">' + rank + '</span></td>' +
       moveCell +
       '<td><button class="player-link" data-open-player="' + r.p.id + '">' + flagImgHTML(r.p.country) + escapeHtml(r.p.name) + '</button></td>' +
       '<td class="country-chip">' + (r.p.country ? escapeHtml(r.p.country.toUpperCase()) : "—") + '</td>' +
-      '<td>' + r.stats.titles + '</td>' +
       '<td class="points-cell">' + r.stats.points.toLocaleString() + '</td>' +
+      '<td class="num-cell">' + playedCell + '</td>' +
+      '<td class="num-cell">' + dropCell + '</td>' +
+      '<td class="best-cell">' + bestCell + '</td>' +
+      '<td class="num-cell">' + r.stats.titles + '</td>' +
       '</tr>' + breakdownRow;
   }).join("");
 }
@@ -2280,16 +2359,21 @@ function renderPlayerProfile(playerId){
   const statsBox = el("div", {class:"profile-stats"}, [
     el("div", {class:"stat-box"}, [el("div", {class:"stat-num"}, [String(seasonStats.points.toLocaleString())]), el("div", {class:"stat-label"}, [String(currentYear) + " Points"])]),
     el("div", {class:"stat-box"}, [el("div", {class:"stat-num"}, [String(seasonStats.titles)]), el("div", {class:"stat-label"}, [String(currentYear) + " Titles"])]),
-    el("div", {class:"stat-box"}, [el("div", {class:"stat-num"}, [yearWins + "-" + yearLosses]), el("div", {class:"stat-label"}, [String(currentYear) + " Win-Loss"])])
+    el("div", {class:"stat-box"}, [el("div", {class:"stat-num"}, [yearWins + "-" + yearLosses]), el("div", {class:"stat-label"}, [String(currentYear) + " Win-Loss"])]),
+    el("div", {class:"stat-box"}, [el("div", {class:"stat-num"}, [(yearWins + yearLosses) ? Math.round(yearWins / (yearWins + yearLosses) * 100) + "%" : "—"]), el("div", {class:"stat-label"}, [String(currentYear) + " Win rate"])])
   ]);
   modal.appendChild(statsBox);
 
-  const surfaceRow = el("div", {class:"profile-stats"}, ["hard","clay","grass"].map(s =>
-    el("div", {class:"stat-box"}, [
-      el("div", {class:"stat-num"}, [seasonSurfaceStats[s].w + "-" + seasonSurfaceStats[s].l]),
-      el("div", {class:"stat-label"}, [s])
-    ])
-  ));
+  const surfaceRow = el("div", {class:"surface-bars"}, ["hard","clay","grass"].map(sf => {
+    const w = seasonSurfaceStats[sf].w, l = seasonSurfaceStats[sf].l;
+    const pct = (w + l) ? Math.round(w / (w + l) * 100) : 0;
+    return el("div", {class:"sbar-row", html:
+      '<span class="sbar-name">' + sf + '</span>' +
+      '<span class="sbar-track"><i class="sbar-fill sbar-' + sf + '" style="width:' + pct + '%"></i></span>' +
+      '<span class="sbar-val">' + w + '–' + l + (w + l ? ' · ' + pct + '%' : '') + '</span>'
+    });
+  }));
+  modal.appendChild(el("div", {class:"profile-section-title"}, [String(currentYear) + " by surface"]));
   modal.appendChild(surfaceRow);
 
   const gsGrid = grandSlamGridHTML(playerId);
@@ -6576,6 +6660,7 @@ function switchView(view){
   $("#records-dropdown-toggle").classList.toggle("active", view === "records" || view === "wl-records" || view === "rank-history" || view === "slams" || view === "thousands");
   $all(".view").forEach(v => v.classList.toggle("hidden", v.id !== "view-" + view));
   if(view !== "tourney-history") currentTourneyHistoryName = null;
+  if(view === "home") renderHome();
   if(view === "rankings") renderRankings();
   if(view === "players") renderPlayers();
   if(view === "tournaments") renderTournaments();
@@ -6798,6 +6883,10 @@ document.addEventListener("DOMContentLoaded", async () => {
   });
   document.addEventListener("mouseout", (e) => {
     if(e.target.closest(".rank-chart-hit")) chartTooltipEl().classList.add("hidden");
+  });
+  document.addEventListener("click", (e) => {
+    const vl = e.target.closest("[data-view-link]");
+    if(vl) switchView(vl.dataset.viewLink);
   });
   document.addEventListener("click", (e) => {
     const pt = e.target.closest(".rank-chart-hit");

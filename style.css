@@ -1882,3 +1882,80 @@ main.wrap:has(#view-bracket:not(.hidden)){max-width:none; padding-left:32px; pad
 .rj-label{font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.05em; color:var(--ink-soft); margin-right:6px;}
 .rj-btn{font-family:inherit; font-size:12.5px; font-weight:600; background:#fff; border:1px solid #CBD3E6; color:var(--g); border-radius:99px; padding:4px 12px; cursor:pointer;}
 .rj-btn:hover{background:var(--g); color:#fff; border-color:var(--g);}
+
+/* ---------- Rankings: toolbar + wider table ---------- */
+#view-rankings .view-head{flex-direction:column; align-items:stretch; gap:14px; margin-bottom:14px;}
+#view-rankings .controls{background:#F1F4FA; border-radius:6px; padding:10px 14px; align-items:flex-end; flex-wrap:wrap; gap:14px;}
+#view-rankings .controls label{font-weight:600; color:var(--g);}
+#view-rankings .controls input,#view-rankings .controls select{min-width:200px;}
+.num-cell{text-align:right !important; font-variant-numeric:tabular-nums; white-space:nowrap;}
+.best-cell{font-size:13px; white-space:nowrap;}
+.best-cell b{color:var(--g);}
+.muted{color:var(--ink-soft);}
+.drop-pts{color:#C0392B; font-weight:600;}
+.data-table th.num-cell{text-align:right;}
+.breakdown-row > td{background:#F6F8FC;}
+.breakdown-table{border-radius:6px;}
+.breakdown-group-head{background:var(--g) !important; color:#fff !important;}
+
+/* ---------- Home ---------- */
+.hero-card{background:var(--g); color:#fff; border-radius:8px; padding:30px 36px; margin-bottom:30px; border-bottom:5px solid var(--hard); position:relative; overflow:hidden;}
+.hero-card::after{content:""; position:absolute; right:-60px; top:-60px; width:260px; height:260px; border-radius:50%; background:var(--lime); opacity:.12;}
+.surface-clay-hero{border-bottom-color:var(--clay);} .surface-grass-hero{border-bottom-color:var(--grass);}
+.hero-kicker{font-size:12px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--lime);}
+.hero-name{font-family:'Inter','DM Sans',sans-serif; font-style:italic; font-weight:900; font-size:46px; line-height:1.05; margin-top:8px; display:flex; align-items:center; text-transform:uppercase;}
+.hero-name .flag-img{width:58px; height:58px; border-radius:50%; object-fit:cover; border:3px solid #4A5AA8; margin-right:18px;}
+.hero-name .name-link{color:#fff;}
+.hero-sub{margin-top:10px; font-size:15px; color:#C0C9EE;}
+.hero-final{margin-top:4px; font-size:15px; color:#fff;}
+.hero-score{font-family:'JetBrains Mono',monospace; margin-left:8px; color:var(--lime);}
+.hero-btn{margin-top:18px; background:var(--lime); border-color:var(--lime); color:var(--g); font-weight:700;}
+.hero-btn:hover{background:#fff; border-color:#fff;}
+.hero-empty{padding:40px; background:#F1F4FA; border-radius:8px; margin-bottom:28px;}
+.home-sec-head{display:flex; justify-content:space-between; align-items:center; margin:26px 0 10px; border-bottom:2px solid var(--g); padding-bottom:6px;}
+.home-sec-head:first-child{margin-top:0;}
+.home-sec-head h3{font-family:'Inter','DM Sans',sans-serif; font-style:italic; font-weight:900; text-transform:uppercase; font-size:18px; color:var(--g);}
+.home-cards{display:grid; grid-template-columns:repeat(auto-fill,minmax(210px,1fr)); gap:12px;}
+.mini-card{text-align:left; background:#fff; border:1px solid var(--line); border-radius:6px; padding:12px 14px; display:flex; flex-direction:column; gap:7px; cursor:pointer; font-family:inherit; color:var(--ink);}
+.mini-card:hover{border-color:var(--ball); box-shadow:0 6px 16px -10px rgba(16,26,82,.4);}
+.mini-card b{font-size:15px; color:var(--g);}
+.mini-card small{color:var(--ink-soft); font-size:12px;}
+.mc-tags{display:flex; gap:5px;}
+.champ-list{border:1px solid var(--line); border-radius:6px; overflow:hidden;}
+.champ-row{display:flex; justify-content:space-between; align-items:center; padding:10px 16px; border-bottom:1px solid var(--line); gap:16px;}
+.champ-row:last-child{border-bottom:0;}
+.champ-tour{display:flex; flex-direction:column;}
+.champ-tour small{color:var(--ink-soft); font-size:12px;}
+.champ-tour .tourney-name-link{background:none; border:0; padding:0; font:inherit; font-weight:700; color:var(--g); cursor:pointer; text-align:left;}
+.champ-name{font-weight:600;}
+.champ-name .flag-img{width:22px; height:22px; object-fit:cover; border-radius:50%; border:2px solid #C9D3E8; margin-right:8px; vertical-align:middle;}
+.home-top .flag-img{width:28px; height:28px; object-fit:cover; border-radius:50%; border:2px solid #C9D3E8; margin-right:12px; vertical-align:middle;}
+.empty-note{color:var(--ink-soft); font-size:14px; padding:8px 0;}
+
+/* ---------- Profile: surface bars ---------- */
+.profile-stats{grid-template-columns:repeat(4,1fr);}
+.surface-bars{display:flex; flex-direction:column; gap:10px; margin-bottom:8px;}
+.sbar-row{display:grid; grid-template-columns:70px 1fr 120px; align-items:center; gap:14px; font-size:14px;}
+.sbar-name{font-weight:700; text-transform:capitalize; color:var(--g);}
+.sbar-track{height:10px; border-radius:5px; background:#EDF0F7; overflow:hidden; display:block;}
+.sbar-fill{display:block; height:100%; border-radius:5px;}
+.sbar-hard{background:var(--hard);} .sbar-clay{background:var(--clay);} .sbar-grass{background:var(--grass);}
+.sbar-val{font-variant-numeric:tabular-nums; color:var(--ink-soft); text-align:right;}
+.rank-chart{border:1px solid var(--line); border-radius:6px; padding:10px 14px; background:#fff;}
+
+/* ---------- Other pages: players, records, h2h ---------- */
+.player-grid{grid-template-columns:repeat(auto-fill,minmax(250px,1fr)); gap:14px;}
+.player-card{border-radius:6px; border-top:3px solid var(--g);}
+.player-card .flag-img{width:34px; height:34px;}
+.player-card .pc-name{font-family:'Inter','DM Sans',sans-serif; font-style:italic; font-weight:900; color:var(--g); text-transform:uppercase; font-size:17px;}
+.record-panel{border-radius:6px; border-top:3px solid var(--g);}
+.record-panel h3,.records-section h3{font-family:'Inter','DM Sans',sans-serif; font-style:italic; font-weight:900; text-transform:uppercase; color:var(--g);}
+.view-head{border-bottom:2px solid var(--g); padding-bottom:12px;}
+#view-rankings .view-head{border-bottom:0; padding-bottom:0;}
+#bracket-head{border-bottom-width:4px; padding-bottom:20px;}
+.empty{border-radius:6px; background:#F6F8FC; border-color:#CBD3E6;}
+.hero-card::after{background:transparent; border:36px solid rgba(213,240,59,.10); width:300px; height:300px; right:-80px; top:-90px;}
+.tab{padding:0 13px; font-size:13.5px;}
+#global-search-wrap{width:170px;}
+.header-row{padding:0 28px;}
+.player-card .pc-name{font-size:15px;}
