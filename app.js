@@ -4813,7 +4813,7 @@ function showWikiPreview(t, wikitext){
   const nNew = wikiImportRows.filter(x => !x.player).length;
   let html = '<div class="wiki-summary wiki-diag">Read ' + parsed.bracketCount + ' draw bracket' + (parsed.bracketCount === 1 ? "" : "s") + ' (' + parsed.mainBracketCount + ' main, ' + parsed.qualBracketCount + ' qualifying).</div>' +
     '<div class="wiki-summary"><b>' + nMain + '</b> main draw · <b>' + nQual + '</b> qualifying · <b>' + nNew + '</b> not in your save yet' +
-    (parsed.skipped.length ? ' · ' + parsed.skipped.length + ' qualifiers/lucky losers counted via qualifying' : '') + '</div>';
+    (function(){ const viaQ = parsed.skipped.length - parsed.main.filter(p => p.fromQualTag).length; return viaQ > 0 ? ' · ' + viaQ + ' qualifiers/lucky losers counted via qualifying' : ''; })() + '</div>';
   if(!qualOn && nQual) html += '<p class="muted">Qualifying is turned off for this tournament, so qualifying players are unchecked. Turn it on first if you want them.</p>';
   parsed.warnings.forEach(w => { html += '<p class="muted">' + escapeHtml(w) + '</p>'; });
   html += '<div class="wiki-table-wrap"><table class="data-table wiki-table"><thead><tr><th></th><th>Player</th><th>Country</th><th>Draw</th><th>Type</th><th>Status</th></tr></thead><tbody>' +

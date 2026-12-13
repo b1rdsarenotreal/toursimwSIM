@@ -252,7 +252,6 @@
       });
     });
     const main = Array.from(byName.values());
-
     const qualMap = new Map();
     qualBr.forEach(br => {
       playersOfBracket(br, [1, 2]).forEach(p => {
@@ -272,8 +271,15 @@
     const qualNames = new Set(qual.map(p => normName(p.name)));
     const orphan = skipped.filter(s => !qualNames.has(normName(s.name)));
     if(orphan.length){
-      warnings.push(orphan.length + " qualifier/lucky-loser name" + (orphan.length === 1 ? "" : "s") +
-        " in the main draw weren't found in this page's qualifying draw (" + orphan.map(o => o.name).slice(0, 4).join(", ") + (orphan.length > 4 ? ", …" : "") + ").");
+      // Not in this page's qualifying draw (qualifying not listed, or they got in as lucky losers):
+      // still put them on the entry list as ordinary main-draw entries.
+      orphan.forEach(o => {
+        const nk = normName(o.name);
+        if(main.some(p => normName(p.name) === nk)) return;
+        main.push({name: o.name, country: o.country, section: "main", kind: "none", tag: o.tag, seed: null, abbreviated: isAbbreviated(o.name), fromQualTag: true});
+      });
+      warnings.push(orphan.length + " qualifier/lucky-loser" + (orphan.length === 1 ? " wasn't" : "s weren't") +
+        " found in this page's qualifying draw, so " + (orphan.length === 1 ? "it was" : "they were") + " added as normal main-draw entries (" + orphan.map(o => o.name).slice(0, 4).join(", ") + (orphan.length > 4 ? ", …" : "") + ").");
     }
     if(!main.length) warnings.push("No main-draw players were found.");
     if(!qual.length) warnings.push("No qualifying draw was found on this page.");
