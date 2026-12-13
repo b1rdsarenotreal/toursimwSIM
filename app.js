@@ -262,6 +262,16 @@ function renderHome(){
       '<td class="num-cell">' + r.st.titles + '</td><td class="points-cell num-cell">' + r.st.points.toLocaleString() + '</td></tr>').join("") +
     '</tbody></table>' : '<p class="empty-note">No points on the board yet.</p>';
 
+  const raceSeason = new Date(getLatestActiveDate()).getFullYear();
+  const raceTotals = computeRaceTotals(raceSeason);
+  const raceRows = state.players.filter(p => !p.retired)
+    .map(p => ({p, st: raceTotals.get(p.id) || {points:0, titles:0}}))
+    .filter(r => r.st.points > 0)
+    .sort((a, b) => b.st.points - a.st.points || a.p.name.localeCompare(b.p.name))
+    .slice(0, RACE_QUALIFY_SPOTS);
+  const raceHTML = raceRows.length ? '<div class="home-sec-head"><h3>' + raceSeason + ' Race to Finals</h3><button class="btn btn-small btn-ghost" data-race-link="' + raceSeason + '">Full race &rarr;</button></div>' +
+    '<div class="race-strip">' + raceRows.map((r, i) => '<button class="race-chip" data-open-player="' + r.p.id + '"><span class="race-n">' + (i + 1) + '</span>' + flagImgHTML(r.p.country) + '<span class="race-nm">' + escapeHtml(stripName(r.p)) + '</span><span class="race-pts">' + r.st.points.toLocaleString() + '</span></button>').join("") + '</div>' : "";
+
   const liveHTML = live.length ? '<div class="home-cards">' + live.slice(0, 6).map(t => {
     const played = matchesForTournament(t.id).filter(m => (m.bracket || "main") === "main").length;
     const total = Math.max(1, t.drawSize - 1);
@@ -276,6 +286,7 @@ function renderHome(){
   root.innerHTML = heroHTML +
     '<div class="with-rail home-grid"><div class="rail-main">' +
       '<div class="home-sec-head"><h3>Top 10</h3><button class="btn btn-small btn-ghost" data-view-link="rankings">Full rankings &rarr;</button></div>' + topHTML +
+      raceHTML +
       '<div class="home-sec-head"><h3>In progress</h3><button class="btn btn-small btn-ghost" data-view-link="tournaments">All tournaments &rarr;</button></div>' + liveHTML +
       '<div class="home-sec-head"><h3>Recent champions</h3></div>' + champsHTML +
     '</div><aside class="scores-rail"><h3>Scores</h3><div id="home-scores-items">' + ($("#results-strip-items") ? $("#results-strip-items").innerHTML : "") + '</div></aside></div>';
@@ -904,6 +915,34 @@ function computeTournamentPointsContribution(t){
   return contribution;
 }
 
+// Race to Finals: points earned within one season (t.year) only, using the
+// same best-18-plus-mandatory rule as the rankings. WATP Finals points are
+// excluded (it's the race *for* the Finals). Top RACE_QUALIFY_SPOTS qualify.
+const RACE_QUALIFY_SPOTS = 8;
+const raceTotalsCache = new Map();
+function computeRaceTotals(season){
+  const key = season + ":" + state.matches.length + ":" + state.tournaments.length;
+  if(raceTotalsCache.has(key)) return raceTotalsCache.get(key);
+  const totals = new Map();
+  const per = new Map();
+  state.players.forEach(p => { totals.set(p.id, {points:0, titles:0, played:0}); per.set(p.id, []); });
+  state.tournaments.forEach(t => {
+    if(t.year !== season || t.level === "FINALS") return;
+    const mandatory = MANDATORY_LEVELS.has(t.level);
+    computeTournamentPointsContribution(t).forEach((c, pid) => {
+      const entry = totals.get(pid);
+      if(!entry) return;
+      if(c.isTitle) entry.titles += 1;
+      entry.played += 1;
+      per.get(pid).push({points: c.points, mandatory});
+    });
+  });
+  per.forEach((results, pid) => { totals.get(pid).points = sumCountedResults(results); });
+  if(raceTotalsCache.size > 20) raceTotalsCache.clear();
+  raceTotalsCache.set(key, totals);
+  return totals;
+}
+
 function computeRankingsAsOf(asOfMs){
   if(rankingsAsOfCache.has(asOfMs)) return rankingsAsOfCache.get(asOfMs);
   const windowStart = asOfMs - 364 * MS_PER_DAY;
@@ -1224,9 +1263,10 @@ function populateRankingsYearSelect(){
     '<option value="current">Current (Rolling 52-Week)</option>' +
     '<option value="all">All-time</option>' +
     (weeks.length ? '<optgroup label="By Week">' + weekOptions + '</optgroup>' : "") +
+    (seasons.length ? '<optgroup label="Race to Finals">' + seasons.map(y => '<option value="race:' + y + '">' + y + ' Race to Finals</option>').join("") + '</optgroup>' : "") +
     (seasons.length ? '<optgroup label="By Season">' + seasons.map(y => '<option value="year:' + y + '">' + y + ' Season</option>').join("") + '</optgroup>' : "");
   const validWeek = current && current.startsWith("week:") && weeks.includes(Number(current.slice(5)));
-  const validYear = current && current.startsWith("year:") && seasons.includes(Number(current.slice(5)));
+  const validYear = current && (current.startsWith("year:") || current.startsWith("race:")) && seasons.includes(Number(current.slice(5)));
   if(current === "current" || current === "all" || validWeek || validYear){
     sel.value = current;
   } else {
@@ -1398,6 +1438,8 @@ function renderRankings(){
     // this week's (filtered) numbers creates a phantom rank shift for
     // everyone below them, even though nothing about their results changed.
     movement = {cur: ranksFromTotals(totals, effectiveAsOf), prev: ranksFromTotals(prevTotals, prevAsOf)};
+  } else if(val.startsWith("race:")){
+    totals = computeRaceTotals(Number(val.slice(5)));
   } else if(val === "all"){
     totals = computeRankings(null);
   } else if(val.startsWith("year:")){
@@ -1409,7 +1451,10 @@ function renderRankings(){
   $all("[data-rankings-mode]").forEach(btn => btn.classList.toggle("active", btn.dataset.rankingsMode === rankingsMode));
   $("#rankings-mode-toggle").classList.toggle("hidden", !isRolling);
 
-  $("#rankings-rule-note").textContent = isRolling
+  const isRace = val.startsWith("race:");
+  $("#rankings-rule-note").textContent = isRace
+    ? "Race to the WATP Finals: " + val.slice(5) + " season points only (best " + MAX_COUNTED_RESULTS + " results, Grand Slam and WATP 1000 always count). The top " + RACE_QUALIFY_SPOTS + " qualify for the WATP Finals. Finals points are not included."
+    : isRolling
     ? (rankingsMode === "official"
         ? "Official rankings run a week behind — a tournament only counts once next Monday's rankings publish. Only a player's best " + MAX_COUNTED_RESULTS + " results count, except Grand Slam and WATP 1000 results, which always count if played."
         : "Live — reflects results as soon as they're entered, including tournaments still in progress this week. Only a player's best " + MAX_COUNTED_RESULTS + " results count, except Grand Slam and WATP 1000 results, which always count if played.")
@@ -1482,8 +1527,11 @@ function renderRankings(){
       const bestE = bd.filter(e => !e.isFinalsBonus).sort((a, b) => b.points - a.points)[0];
       if(bestE) bestCell = '<b>' + (bestE.code === "W" ? "Champion" : escapeHtml(ROUND_LABELS[bestE.code] || bestE.code)) + '</b> <span class="muted">' + escapeHtml(abbreviateTournamentName(bestE.tournamentName)) + '</span>';
     }
-    return '<tr' + (isRolling ? ' class="rank-row-clickable" data-toggle-breakdown="' + r.p.id + '"' : '') + '>' +
-      '<td class="rank-col">' + toggleBtn + '<span class="' + rankClass + '">' + rank + '</span></td>' +
+    if(isRace) playedCell = String(r.stats.played || 0);
+    const raceCls = isRace ? (rank <= RACE_QUALIFY_SPOTS ? "race-in" : "") + (rank === RACE_QUALIFY_SPOTS ? " race-cut" : "") : "";
+    const qBadge = isRace && rank <= RACE_QUALIFY_SPOTS ? '<span class="race-q" title="Currently in a WATP Finals qualification spot">Q</span>' : "";
+    return '<tr class="' + (isRolling ? "rank-row-clickable " : "") + raceCls + '"' + (isRolling ? ' data-toggle-breakdown="' + r.p.id + '"' : '') + '>' +
+      '<td class="rank-col">' + toggleBtn + '<span class="' + rankClass + '">' + rank + '</span>' + qBadge + '</td>' +
       moveCell +
       '<td><button class="player-link" data-open-player="' + r.p.id + '">' + flagImgHTML(r.p.country) + escapeHtml(r.p.name) + '</button></td>' +
       '<td class="country-chip">' + (r.p.country ? escapeHtml(r.p.country.toUpperCase()) : "—") + '</td>' +
@@ -6887,6 +6935,8 @@ document.addEventListener("DOMContentLoaded", async () => {
   document.addEventListener("click", (e) => {
     const vl = e.target.closest("[data-view-link]");
     if(vl) switchView(vl.dataset.viewLink);
+    const rl = e.target.closest("[data-race-link]");
+    if(rl){ switchView("rankings"); $("#rankings-year").value = "race:" + rl.dataset.raceLink; renderRankings(); }
   });
   document.addEventListener("click", (e) => {
     const pt = e.target.closest(".rank-chart-hit");

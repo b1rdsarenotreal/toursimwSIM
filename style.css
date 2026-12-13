@@ -1959,3 +1959,15 @@ main.wrap:has(#view-bracket:not(.hidden)){max-width:none; padding-left:32px; pad
 #global-search-wrap{width:170px;}
 .header-row{padding:0 28px;}
 .player-card .pc-name{font-size:15px;}
+
+/* Race to Finals */
+.race-q{display:inline-block; margin-left:8px; font-size:10px; font-weight:800; color:var(--g); background:var(--lime); border-radius:3px; padding:1px 5px; vertical-align:middle;}
+tr.race-in td:first-child{box-shadow:inset 3px 0 0 var(--lime);}
+tr.race-cut td{border-bottom:2px solid var(--lime) !important;}
+.race-strip{display:grid; grid-template-columns:repeat(auto-fill,minmax(210px,1fr)); gap:10px;}
+.race-chip{display:flex; align-items:center; gap:10px; background:#fff; border:1px solid var(--line); border-radius:6px; padding:9px 12px; cursor:pointer; font-family:inherit; font-size:14px; color:var(--ink); text-align:left;}
+.race-chip:hover{border-color:var(--ball);}
+.race-n{font-family:'Inter','DM Sans',sans-serif; font-style:italic; font-weight:900; color:var(--ball); width:18px;}
+.race-chip .flag-img{width:24px; height:24px; object-fit:cover; border-radius:50%; border:2px solid #C9D3E8; margin:0;}
+.race-nm{flex:1; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.race-pts{font-variant-numeric:tabular-nums; color:var(--ink-soft); font-size:13px;}
