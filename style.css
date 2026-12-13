@@ -2042,3 +2042,8 @@ tr.race-cut td{border-bottom:2px solid var(--lime) !important;}
 .sch-p .flag-img,.sch-players-inline .flag-img{
   object-fit:cover; object-view-box:inset(-12% 0 -12% 0); background:#E4E9F4;
 }
+
+/* Keep the expanded point breakdown inside its column (it scrolls sideways instead of sliding under the Scores panel) */
+.rail-main{min-width:0;}
+.breakdown-row > td{max-width:0; width:100%;}
+.breakdown-scroll{max-width:100%;}
