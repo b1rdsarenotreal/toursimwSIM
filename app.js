@@ -3102,6 +3102,7 @@ function persistMatchResult(t, m, winnerPlayerId, sets, walkover, bracketType){
     scheduledDate: (bracketType !== "qual" && t.schedule && t.schedule.matches && t.schedule.matches[m.round + ":" + m.slotIndex])
       ? isoLocal(scheduleDateMs(t, t.schedule.matches[m.round + ":" + m.slotIndex].day)) : undefined
   });
+  if(bracketType !== "qual") autoScheduleNextRound(t);
   saveState();
   withScrollPreserved(() => {
     if(bracketType === "qual") renderQualBracketRounds(t);
@@ -5665,6 +5666,15 @@ function scheduleRound(t, ri, startDay){
     });
   }
 }
+// For tournaments that already have a schedule: as soon as every match of the
+// next round has both players, put that round on the schedule (random order).
+function autoScheduleNextRound(t){
+  if(!t || t.level === "FINALS" || !t.schedule || !t.schedule.matches || !Object.keys(t.schedule.matches).length) return false;
+  const nxt = nextSchedulableRound(t);
+  if(!nxt || !nxt.round) return false;
+  scheduleRound(t, nxt.ri);
+  return true;
+}
 function scheduleNextRound(t){
   const nxt = nextSchedulableRound(t);
   if(!nxt || nxt.blocked) return false;
@@ -5847,7 +5857,7 @@ function renderScoresPage(){
   todays.forEach(x => { if(!byT.has(x.t.id)) byT.set(x.t.id, []); byT.get(x.t.id).push(x); });
   const tourneys = Array.from(byT.keys()).map(id => tournamentById(id)).sort((a, b) => levelSortRank(a.level) - levelSortRank(b.level) || a.name.localeCompare(b.name));
   tourneys.forEach(t => {
-    const items = byT.get(t.id).sort((x, y) => (x.entry.court === "Center Court" ? 0 : 1) - (y.entry.court === "Center Court" ? 0 : 1) || (x.entry.court || "").localeCompare(y.entry.court || "", undefined, {numeric: true}) || (x.entry.time || "").localeCompare(y.entry.time || ""));
+    const items = byT.get(t.id).sort((x, y) => (x.entry.time || "99:99").localeCompare(y.entry.time || "99:99") || (x.entry.court || "").localeCompare(y.entry.court || "", undefined, {numeric: true}) || x.m.slotIndex - y.m.slotIndex);
     const sec = el("section", {class: "sch-tour surface-" + t.surface + "-card"});
     const done = items.filter(x => x.m.status === "played").length;
     sec.appendChild(el("div", {class: "sch-tour-head", html:
@@ -5855,14 +5865,7 @@ function renderScoresPage(){
       '<span class="surface-tag surface-' + t.surface + '">' + t.surface + '</span>' +
       '<h3>' + escapeHtml(t.name) + '</h3><div class="tc-loc">' + escapeHtml(t.location || "") + '</div></div>' +
       '<div class="sch-tour-side"><span>' + done + ' of ' + items.length + ' played</span><button class="btn btn-small" data-open-bracket="' + t.id + '">Draw</button></div>'}));
-    let lastCourt = null;
-    items.forEach(x => {
-      if(x.entry.court !== lastCourt){
-        lastCourt = x.entry.court;
-        sec.appendChild(el("div", {class: "sch-court"}, [lastCourt || "Unassigned"]));
-      }
-      sec.appendChild(buildScheduledMatchRow(x));
-    });
+    items.forEach(x => { sec.appendChild(buildScheduledMatchRow(x)); });
     root.appendChild(sec);
   });
 }
