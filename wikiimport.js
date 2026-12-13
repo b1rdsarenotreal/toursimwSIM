@@ -288,6 +288,14 @@
     const parts = String(full).trim().split(/\s+/);
     return {first: parts[0] || "", rest: parts.slice(1).join(" ")};
   }
+  function nameTokens(n){
+    return String(n || "").split(/[\s\-]+/).map(normName).filter(Boolean);
+  }
+  function isSubseq(small, big){
+    let i = 0;
+    for(let j = 0; j < big.length && i < small.length; j++){ if(big[j] === small[i]) i++; }
+    return i === small.length && small.length > 0;
+  }
   function matchPlayer(name, players, country){
     const nk = normName(name);
     const cc = country ? String(country).toUpperCase() : "";
@@ -303,6 +311,26 @@
       if(exact.length > 1){
         const pick = byCountry(exact);
         return pick.length === 1 ? {player: pick[0], fuzzy: false} : {player: null, fuzzy: true, candidates: pick};
+      }
+    }
+    // Extra middle names / second surnames: "Mariana Duque" = "Mariana Duque Mariño",
+    // "Anna Schmiedlova" = "Anna Karolina Schmiedlova". Every word of the shorter
+    // name appears, in order, in the longer one, and the first names agree.
+    const wt = nameTokens(name);
+    if(wt.length >= 2){
+      const sub = players.filter(p => {
+        const pt = nameTokens(p.name);
+        if(pt.length < 2) return false;
+        const firstOk = abbreviated ? pt[0].charAt(0) === wt[0].charAt(0) : pt[0] === wt[0];
+        if(!firstOk) return false;
+        return abbreviated
+          ? isSubseq(wt.slice(1), pt.slice(1))
+          : (isSubseq(wt.slice(1), pt.slice(1)) || isSubseq(pt.slice(1), wt.slice(1)));
+      });
+      if(sub.length){
+        const pick = byCountry(sub);
+        if(pick.length === 1) return {player: pick[0], fuzzy: false};
+        return {player: null, fuzzy: true, candidates: pick};
       }
     }
     const sn = splitName(name);
