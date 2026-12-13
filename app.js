@@ -4844,22 +4844,23 @@ function applyWikiImport(){
   const boxes = $all("#wiki-preview [data-wiki-row]");
   let added = 0, updated = 0, created = 0, unretired = 0;
   let needChoice = 0;
+  const skippedList = [];
   boxes.forEach(box => {
-    if(!box.checked) return;
     const i = Number(box.dataset.wikiRow);
     const x = wikiImportRows[i];
+    if(!box.checked){ if(x) skippedList.push(x.r.name + " \u2014 not selected (" + (x.note || "unchecked") + ")"); return; }
     if(!x) return;
     let player = x.player;
     const pick = $('#wiki-preview [data-wiki-pick="' + i + '"]');
     const nameIn = $('#wiki-preview [data-wiki-name="' + i + '"]');
     let newName = x.r.name;
     if(pick){
-      if(!pick.value){ needChoice++; return; }
+      if(!pick.value){ needChoice++; skippedList.push(x.r.name + " \u2014 more than one player fits and none was chosen"); return; }
       if(pick.value !== "__new") player = playerById(pick.value);
     }
     if(nameIn) newName = nameIn.value.trim();
     if(!player){
-      if(!newName || WikiDraw.isAbbreviated(newName)){ needChoice++; return; }
+      if(!newName || WikiDraw.isAbbreviated(newName)){ needChoice++; skippedList.push(x.r.name + " \u2014 name is still abbreviated, type the full name"); return; }
       player = {id: uid("p"), name: newName, country: (x.r.country || "").toUpperCase(), hand: "R", turnedPro: null, height: null, createdAt: Date.now()};
       state.players.push(player);
       created++;
@@ -4873,7 +4874,8 @@ function applyWikiImport(){
   renderEntryListBody(t);
   renderPlayers();
   renderRankings();
-  $("#wiki-preview").innerHTML = '<p class="form-msg ok">Added ' + added + ' to the entry list' + (updated ? ", updated " + updated : "") + (created ? ", created " + created + " new player" + (created === 1 ? "" : "s") : "") + (unretired ? ", unretired " + unretired : "") + (needChoice ? ". " + needChoice + " row" + (needChoice === 1 ? " was" : "s were") + " skipped because the player wasn\u2019t chosen or the name is still abbreviated" : "") + '. Use Process Entry List when you’re ready — seeds and entry ranks come from your save’s rankings.</p>';
+  $("#wiki-preview").innerHTML = '<p class="form-msg ok">Added ' + added + ' to the entry list' + (updated ? ", updated " + updated : "") + (created ? ", created " + created + " new player" + (created === 1 ? "" : "s") : "") + (unretired ? ", unretired " + unretired : "") + (needChoice ? ". " + needChoice + " row" + (needChoice === 1 ? " was" : "s were") + " skipped because the player wasn\u2019t chosen or the name is still abbreviated" : "") + '. Use Process Entry List when you’re ready — seeds and entry ranks come from your save’s rankings.</p>' +
+    (skippedList.length ? '<details class="wiki-skipped" open><summary>' + skippedList.length + ' not added</summary><ul>' + skippedList.map(l => '<li>' + escapeHtml(l) + '</li>').join("") + '</ul></details>' : "");
   wikiImportRows = [];
 }
 
