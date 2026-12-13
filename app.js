@@ -5604,8 +5604,10 @@ function simulateAndPersistMatch(t, m, bracketType){
 // "day" is an offset from the tournament's start date; time is "HH:MM".
 // Main draws only (qualifying, WATP Finals and the bronze match aren't scheduled).
 const SCHEDULE_TIMES = ["11:00", "13:30", "16:00", "18:30", "21:00"];
-function scheduleSpec(level){
+function scheduleSpec(level, drawSize){
   if(level === "GRAND_SLAM") return {thr: 4, gapFinal: 1};
+  // One-week 1000 (56/64 draw): R64 over 2 days, every later round 1 day, Final on Sunday.
+  if((level === "WTA1000" || level === "OLYMPICS") && drawSize && drawSize <= 64) return {thr: 17, gapFinal: 0};
   if(level === "WTA1000" || level === "OLYMPICS") return {thr: 8, gapFinal: 1};
   return {thr: 16, gapFinal: 0};
 }
@@ -5664,7 +5666,7 @@ function nextSchedulableRound(t){
 function scheduleRound(t, ri, startDay){
   const rounds = computeBracket(t);
   const rd = rounds[ri];
-  const spec = scheduleSpec(t.level);
+  const spec = scheduleSpec(t.level, t.drawSize);
   if(!t.schedule) t.schedule = {matches: {}, generatedAt: Date.now()};
   const sch = t.schedule.matches;
   const roundSpan = (r, idx) => idx === rounds.length - 1 ? 1 : (r.matches.length >= spec.thr ? 2 : 1);
