@@ -4716,6 +4716,109 @@ function renderEntryListBody(t){
   container.appendChild(listWrap);
 }
 
+
+/* ---------------- Wikipedia entry-list import ---------------- */
+// Reads the main draw and qualifying draw of a Wikipedia singles article and
+// adds the players to this tournament's entry list (with wild cards and
+// protected rankings flagged). Seeds and entry ranks are NOT taken from
+// Wikipedia — "Process Entry List" still uses the save's own rankings.
+let wikiImportRows = [];
+
+async function handleWikiFetch(){
+  const t = tournamentById(currentBracketTournamentId);
+  if(!t) return;
+  const out = $("#wiki-preview");
+  const info = WikiDraw.titleFromUrl($("#wiki-url").value);
+  if(!info){
+    out.innerHTML = '<p class="form-msg err">Paste a full Wikipedia article link (en.wikipedia.org/wiki/…).</p>';
+    return;
+  }
+  out.innerHTML = '<p class="muted">Reading ' + escapeHtml(info.title) + '…</p>';
+  try{
+    const res = await fetch(WikiDraw.apiUrl(info.host, info.title));
+    if(!res.ok) throw new Error("HTTP " + res.status);
+    const data = await res.json();
+    const text = data && data.parse && data.parse.wikitext;
+    if(!text) throw new Error((data && data.error && data.error.info) || "Page not found");
+    showWikiPreview(t, text);
+  }catch(err){
+    out.innerHTML = '<p class="form-msg err">Couldn’t read that page (' + escapeHtml(String(err.message || err)) + '). Use “Paste the page source instead” above.</p>';
+    $("#wiki-fallback").open = true;
+  }
+}
+
+function showWikiPreview(t, wikitext){
+  const out = $("#wiki-preview");
+  const parsed = WikiDraw.parseDraw(wikitext);
+  const rows = parsed.main.concat(parsed.qual);
+  if(!rows.length){
+    out.innerHTML = '<p class="form-msg err">' + escapeHtml(parsed.warnings.join(" ") || "Nothing found.") + ' If the page uses an unusual layout, send me the link and I’ll add support.</p>';
+    return;
+  }
+  const committed = playersCommittedInWeek(mondayOf(tournamentDateMs(t)), t.id);
+  const qualOn = !!(t.qualifying && t.qualifying.enabled);
+  const onList = new Map((t.entryList || []).map(e => [e.playerId, e]));
+  const entryWildcard = r => r.section === "main" ? (r.kind === "wc" ? "main" : r.kind === "pr" ? "pr" : "none") : (r.kind === "wc" ? "qual" : r.kind === "pr" ? "qpr" : "none");
+  wikiImportRows = rows.map(r => {
+    const m = WikiDraw.matchPlayer(r.name, state.players);
+    const player = m ? m.player : null;
+    const wildcard = entryWildcard(r);
+    const existing = player ? onList.get(player.id) : null;
+    let note = "", checked = true;
+    if(!player) note = "New player";
+    else if(m.fuzzy) note = "Matched to " + player.name;
+    else note = "In your save";
+    if(player && player.retired){ note = "Retired in your save"; checked = false; }
+    else if(player && committed.has(player.id)){ note = "In another tournament this week"; checked = false; }
+    else if(existing && existing.wildcard === wildcard){ note = "Already on the list"; checked = false; }
+    else if(existing){ note = "On the list, will update type"; }
+    if(r.section === "qual" && !qualOn){ checked = false; note += " · qualifying is off"; }
+    return {r, player, wildcard, note, checked, fuzzy: !!(m && m.fuzzy)};
+  });
+  const typeLabel = {none: "Entry", main: "Main WC", qual: "Q WC", pr: "Main PR", qpr: "Q PR"};
+  const nMain = parsed.main.length, nQual = parsed.qual.length;
+  const nNew = wikiImportRows.filter(x => !x.player).length;
+  let html = '<div class="wiki-summary"><b>' + nMain + '</b> main draw · <b>' + nQual + '</b> qualifying · <b>' + nNew + '</b> not in your save yet' +
+    (parsed.skipped.length ? ' · ' + parsed.skipped.length + ' qualifiers/lucky losers counted via qualifying' : '') + '</div>';
+  if(!qualOn && nQual) html += '<p class="muted">Qualifying is turned off for this tournament, so qualifying players are unchecked. Turn it on first if you want them.</p>';
+  parsed.warnings.forEach(w => { html += '<p class="muted">' + escapeHtml(w) + '</p>'; });
+  html += '<div class="wiki-table-wrap"><table class="data-table wiki-table"><thead><tr><th></th><th>Player</th><th>Country</th><th>Draw</th><th>Type</th><th>Status</th></tr></thead><tbody>' +
+    wikiImportRows.map((x, i) => '<tr class="' + (x.player ? "" : "wiki-new") + '"><td><input type="checkbox" data-wiki-row="' + i + '"' + (x.checked ? " checked" : "") + '></td>' +
+      '<td>' + flagImgHTML(x.r.country) + escapeHtml(x.r.name) + '</td><td>' + escapeHtml(x.r.country || "—") + '</td>' +
+      '<td>' + (x.r.section === "main" ? "Main" : "Qualifying") + '</td><td>' + typeLabel[x.wildcard] + '</td><td class="muted">' + escapeHtml(x.note) + '</td></tr>').join("") +
+    '</tbody></table></div>' +
+    '<div class="form-actions"><button class="btn btn-primary" id="wiki-apply" type="button">Add selected to entry list</button>' +
+    '<button class="btn btn-ghost" id="wiki-cancel" type="button">Cancel</button><span class="form-msg" id="wiki-msg"></span></div>';
+  out.innerHTML = html;
+}
+
+function applyWikiImport(){
+  const t = tournamentById(currentBracketTournamentId);
+  if(!t) return;
+  const boxes = $all("#wiki-preview [data-wiki-row]");
+  let added = 0, updated = 0, created = 0;
+  boxes.forEach(box => {
+    if(!box.checked) return;
+    const x = wikiImportRows[Number(box.dataset.wikiRow)];
+    if(!x) return;
+    let player = x.player;
+    if(!player){
+      player = {id: uid("p"), name: x.r.name, country: (x.r.country || "").toUpperCase(), hand: "R", turnedPro: null, height: null, createdAt: Date.now()};
+      state.players.push(player);
+      created++;
+    }
+    const existing = (t.entryList || []).find(e => e.playerId === player.id);
+    if(existing){ if(existing.wildcard !== x.wildcard){ existing.wildcard = x.wildcard; updated++; } }
+    else { t.entryList.push({playerId: player.id, wildcard: x.wildcard}); added++; }
+  });
+  saveState();
+  renderEntryListBody(t);
+  renderPlayers();
+  renderRankings();
+  $("#wiki-preview").innerHTML = '<p class="form-msg ok">Added ' + added + ' to the entry list' + (updated ? ", updated " + updated : "") + (created ? ", created " + created + " new player" + (created === 1 ? "" : "s") : "") + '. Use Process Entry List when you’re ready — seeds and entry ranks come from your save’s rankings.</p>';
+  wikiImportRows = [];
+}
+
 function handleEntryListSearchInput(e){
   if(!e.target.matches("[data-entrylist-search]")) return;
   const t = tournamentById(currentBracketTournamentId);
@@ -7280,6 +7383,17 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   $("#bracket-autofill-main").addEventListener("click", handleAutofillMain);
   $("#bracket-autofill-qual").addEventListener("click", handleAutofillQual);
+  $("#wiki-fetch").addEventListener("click", handleWikiFetch);
+  $("#wiki-url").addEventListener("keydown", (e) => { if(e.key === "Enter"){ e.preventDefault(); handleWikiFetch(); } });
+  $("#wiki-parse-source").addEventListener("click", () => {
+    const t = tournamentById(currentBracketTournamentId);
+    const src = $("#wiki-source").value;
+    if(t && src.trim()) showWikiPreview(t, src);
+  });
+  $("#wiki-preview").addEventListener("click", (e) => {
+    if(e.target.closest("#wiki-apply")) applyWikiImport();
+    if(e.target.closest("#wiki-cancel")){ $("#wiki-preview").innerHTML = ""; wikiImportRows = []; }
+  });
   $("#entry-list-body").addEventListener("input", handleEntryListSearchInput);
   $("#entry-list-body").addEventListener("click", handleEntryListClick);
   $("#finals-entry-container").addEventListener("input", handleFinalsGroupSearchInput);

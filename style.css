@@ -2015,3 +2015,17 @@ tr.race-cut td{border-bottom:2px solid var(--lime) !important;}
 .ns-label{font-size:11px; font-weight:700; letter-spacing:.05em; text-transform:uppercase; color:var(--ball); margin-right:4px;}
 .sch-day-headrow{display:flex; align-items:center; justify-content:space-between; gap:12px; border-bottom:2px solid var(--g); margin-bottom:4px;}
 .sch-day-headrow .sch-day-head{border-bottom:0; margin:0; padding-bottom:6px;}
+
+/* ---------- Wikipedia import ---------- */
+.wiki-import{border:1px dashed #9AA6DD; border-radius:6px; padding:14px 16px; margin-bottom:16px; background:#F8FAFE;}
+.wiki-import-title{font-family:'Inter','DM Sans',sans-serif; font-style:italic; font-weight:900; text-transform:uppercase; color:var(--g); font-size:14px; margin-bottom:10px;}
+.wiki-import-row{display:flex; gap:10px;}
+.wiki-import-row input{flex:1; min-width:0;}
+.wiki-fallback{margin-top:10px; font-size:13px;}
+.wiki-fallback summary{cursor:pointer; color:var(--ball);}
+.wiki-fallback textarea{width:100%; margin:8px 0; font-family:'JetBrains Mono',monospace; font-size:12px;}
+.wiki-summary{margin:14px 0 8px; font-size:14px;}
+.wiki-table-wrap{max-height:420px; overflow:auto; border:1px solid var(--line); border-radius:6px; background:#fff;}
+.wiki-table td,.wiki-table th{padding:6px 10px; font-size:13px;}
+.wiki-table .flag-img{width:18px; height:13px; margin-right:8px; border-radius:2px; vertical-align:middle;}
+.wiki-table tr.wiki-new td{background:#FFFBEA;}

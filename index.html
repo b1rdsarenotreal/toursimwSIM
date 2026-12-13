@@ -368,6 +368,20 @@
         <h3>Entry List</h3>
       </div>
       <p class="modal-help">Build the actual list of players who entered — mark any wild cards, then process it using the two dates above. Direct main-draw acceptances and qualifying acceptances are cut off by rank (as of the entry-list date) after wild cards are set aside; seeds among the main-draw field are then ordered using the seeding date. This only fills empty seed/entrant slots — anyone already placed by hand stays put.</p>
+      <div class="wiki-import">
+        <div class="wiki-import-title">Import entry list from Wikipedia</div>
+        <div class="wiki-import-row">
+          <input type="url" id="wiki-url" placeholder="Paste a Wikipedia singles draw link, e.g. https://en.wikipedia.org/wiki/2014_Toray_Pan_Pacific_Open_–_Singles" autocomplete="off">
+          <button class="btn btn-primary" id="wiki-fetch" type="button">Preview import</button>
+        </div>
+        <details class="wiki-fallback" id="wiki-fallback">
+          <summary>Link not working? Paste the page source instead</summary>
+          <p class="modal-help">On the Wikipedia page choose Edit (or View source), select everything and copy it, or add <code>?action=raw</code> to the end of the address and copy that page. Paste it below.</p>
+          <textarea id="wiki-source" rows="5" placeholder="Paste the page's wikitext here…"></textarea>
+          <button class="btn btn-ghost" id="wiki-parse-source" type="button">Preview from pasted source</button>
+        </details>
+        <div id="wiki-preview"></div>
+      </div>
       <div class="form-actions" style="margin-bottom:12px;">
         <button class="btn btn-ghost" id="entry-list-generate">Generate Field</button>
         <span class="form-msg" id="entry-list-generate-msg"></span>
@@ -796,6 +810,7 @@
   </div>
 </footer>
 
+<script src="wikiimport.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
