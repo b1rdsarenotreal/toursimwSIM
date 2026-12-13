@@ -2035,3 +2035,10 @@ tr.race-cut td{border-bottom:2px solid var(--lime) !important;}
 /* H2H badge under the round name on the schedule */
 .sch-round{display:flex; flex-direction:column; align-items:flex-start; gap:4px;}
 .h2h-inline-badge.sch-h2h{position:static; font-size:10px; padding:2px 8px; letter-spacing:.04em;}
+
+/* Circle flags: zoom out a little so more of the flag shows (small even band top & bottom) */
+#rankings-table .flag-img,.player-card .flag-img,.profile-name .flag-img,.tc-champ .flag-img,.tb-stat b .flag-img,
+.seed-index-name .flag-img,.hero-name .flag-img,.champ-name .flag-img,.home-top .flag-img,.race-chip .flag-img,
+.sch-p .flag-img,.sch-players-inline .flag-img{
+  object-fit:cover; object-view-box:inset(-12% 0 -12% 0); background:#E4E9F4;
+}
