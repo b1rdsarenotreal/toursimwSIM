@@ -4801,10 +4801,10 @@ function showWikiPreview(t, wikitext){
     else if(!player) note = "New player";
     else if(m.fuzzy) note = "Matched to " + player.name;
     else note = "In your save";
-    if(player && player.retired){ note = "Retired in your save"; checked = false; }
-    else if(player && committed.has(player.id)){ note = "In another tournament this week"; checked = false; }
+    if(player && committed.has(player.id)){ note = "In another tournament this week"; checked = false; }
     else if(existing && existing.wildcard === wildcard){ note = "Already on the list"; checked = false; }
     else if(existing){ note = "On the list, will update type"; }
+    if(player && player.retired && checked) note += " · retired, will be unretired";
     if(r.section === "qual" && !qualOn){ checked = false; note += " · qualifying is off"; }
     return {r, player, candidates, wildcard, note, checked, fuzzy: !!(m && m.fuzzy)};
   });
@@ -4842,7 +4842,7 @@ function applyWikiImport(){
   const t = tournamentById(currentBracketTournamentId);
   if(!t) return;
   const boxes = $all("#wiki-preview [data-wiki-row]");
-  let added = 0, updated = 0, created = 0;
+  let added = 0, updated = 0, created = 0, unretired = 0;
   let needChoice = 0;
   boxes.forEach(box => {
     if(!box.checked) return;
@@ -4864,6 +4864,7 @@ function applyWikiImport(){
       state.players.push(player);
       created++;
     }
+    if(player.retired){ player.retired = false; player.retiredDate = null; unretired++; }
     const existing = (t.entryList || []).find(e => e.playerId === player.id);
     if(existing){ if(existing.wildcard !== x.wildcard){ existing.wildcard = x.wildcard; updated++; } }
     else { t.entryList.push({playerId: player.id, wildcard: x.wildcard}); added++; }
@@ -4872,7 +4873,7 @@ function applyWikiImport(){
   renderEntryListBody(t);
   renderPlayers();
   renderRankings();
-  $("#wiki-preview").innerHTML = '<p class="form-msg ok">Added ' + added + ' to the entry list' + (updated ? ", updated " + updated : "") + (created ? ", created " + created + " new player" + (created === 1 ? "" : "s") : "") + (needChoice ? ". " + needChoice + " row" + (needChoice === 1 ? " was" : "s were") + " skipped because the player wasn\u2019t chosen or the name is still abbreviated" : "") + '. Use Process Entry List when you’re ready — seeds and entry ranks come from your save’s rankings.</p>';
+  $("#wiki-preview").innerHTML = '<p class="form-msg ok">Added ' + added + ' to the entry list' + (updated ? ", updated " + updated : "") + (created ? ", created " + created + " new player" + (created === 1 ? "" : "s") : "") + (unretired ? ", unretired " + unretired : "") + (needChoice ? ". " + needChoice + " row" + (needChoice === 1 ? " was" : "s were") + " skipped because the player wasn\u2019t chosen or the name is still abbreviated" : "") + '. Use Process Entry List when you’re ready — seeds and entry ranks come from your save’s rankings.</p>';
   wikiImportRows = [];
 }
 
@@ -4886,11 +4887,12 @@ function handleEntryListSearchInput(e){
   const existingIds = new Set((t.entryList || []).map(e2 => e2.playerId));
   const committedElsewhere = playersCommittedInWeek(mondayOf(tournamentDateMs(t)), t.id);
   const results = state.players
-    .filter(p => !p.retired && !existingIds.has(p.id) && !committedElsewhere.has(p.id))
+    .filter(p => !existingIds.has(p.id) && !committedElsewhere.has(p.id))
     .filter(p => matchesSearch(p.name, query))
+    .sort((a, b) => (a.retired ? 1 : 0) - (b.retired ? 1 : 0))
     .slice(0, 8);
   suggestionsEl.innerHTML = results.length
-    ? results.map(p => '<button type="button" class="picker-option" data-entrylist-pick="' + p.id + '">' + playerNameHTML(p) + '</button>').join("")
+    ? results.map(p => '<button type="button" class="picker-option" data-entrylist-pick="' + p.id + '">' + playerNameHTML(p) + (p.retired ? ' <span class="hist-marker">(retired \u2014 will unretire)</span>' : "") + '</button>').join("")
     : '<div class="picker-empty">No match</div>';
   suggestionsEl.classList.remove("hidden");
 }
@@ -4903,6 +4905,8 @@ function handleEntryListClick(e){
     const pid = pickBtn.dataset.entrylistPick;
     if(!t.entryList.some(e2 => e2.playerId === pid)){
       t.entryList.push({playerId: pid, wildcard: "none"});
+      const pp = playerById(pid);
+      if(pp && pp.retired){ pp.retired = false; pp.retiredDate = null; renderPlayers(); renderRankings(); }
       saveState();
       renderEntryListBody(t);
     }
