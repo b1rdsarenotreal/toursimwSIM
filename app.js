@@ -1449,6 +1449,7 @@ function renderRankings(){
   }
 
   $all("[data-rankings-mode]").forEach(btn => btn.classList.toggle("active", btn.dataset.rankingsMode === rankingsMode));
+  $all("[data-rank-tab]").forEach(btn => btn.classList.toggle("active", (btn.dataset.rankTab === "race") === val.startsWith("race:")));
   $("#rankings-mode-toggle").classList.toggle("hidden", !isRolling);
 
   const isRace = val.startsWith("race:");
@@ -7578,6 +7579,25 @@ document.addEventListener("DOMContentLoaded", async () => {
   });
 
   $("#rankings-search").addEventListener("input", renderRankings);
+  let lastNonRaceView = "current", lastRaceView = null;
+  $("#rankings-tabs").addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-rank-tab]");
+    if(!btn) return;
+    const sel = $("#rankings-year");
+    const cur = sel.value;
+    if(cur.startsWith("race:")) lastRaceView = cur; else lastNonRaceView = cur;
+    if(btn.dataset.rankTab === "race"){
+      if(cur.startsWith("race:")) return;
+      const seasons = getSeasons();
+      const target = lastRaceView || (seasons.length ? "race:" + Math.max.apply(null, seasons) : null);
+      if(!target) return;
+      sel.value = target;
+    } else {
+      if(!cur.startsWith("race:")) return;
+      sel.value = lastNonRaceView;
+    }
+    renderRankings();
+  });
   $("#rankings-mode-toggle").addEventListener("click", (e) => {
     const btn = e.target.closest("[data-rankings-mode]");
     if(!btn) return;

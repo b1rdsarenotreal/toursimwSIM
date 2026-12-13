@@ -2047,3 +2047,9 @@ tr.race-cut td{border-bottom:2px solid var(--lime) !important;}
 .rail-main{min-width:0;}
 .breakdown-row > td{max-width:0; width:100%;}
 .breakdown-scroll{max-width:100%;}
+
+/* Rankings / Race to Finals tabs */
+.rank-tabs{display:flex; gap:4px; align-items:flex-end; flex-basis:100%; margin:0 0 4px; border-bottom:1px solid var(--line);}
+.rank-tab{background:transparent; border:0; border-bottom:3px solid transparent; padding:8px 14px; font-family:'DM Sans',sans-serif; font-weight:600; font-size:14px; color:var(--ink-soft); cursor:pointer; border-radius:0;}
+.rank-tab:hover{color:var(--g);}
+.rank-tab.active{color:var(--g); border-bottom-color:var(--lime);}
