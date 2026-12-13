@@ -199,13 +199,18 @@ function renderResultsStrip(){
     const winId = m.winnerId;
     const loseId = m.playerAId === winId ? m.playerBId : m.playerAId;
     const aWon = m.playerAId === winId;
-    const winSc = m.sets.map(s => aWon ? s.a : s.b).join(" ");
-    const loseSc = m.sets.map(s => aWon ? s.b : s.a).join(" ");
-    return '<button class="rs-item" data-open-bracket="' + (t ? t.id : "") + '">' +
-      '<small>' + escapeHtml((t ? t.name : "") + (m.round ? " · " + m.round : "")) + '</small>' +
-      '<div class="rs-row w"><span>' + escapeHtml(stripName(playerById(winId))) + '</span><span class="sc">' + escapeHtml(winSc) + '</span></div>' +
-      '<div class="rs-row"><span>' + escapeHtml(stripName(playerById(loseId))) + '</span><span class="sc">' + escapeHtml(loseSc) + '</span></div>' +
-      '</button>';
+    const winSc = m.sets.map(s => aWon ? s.a : s.b);
+    const loseSc = m.sets.map(s => aWon ? s.b : s.a);
+    const cells = (arr, won) => arr.map((v, i) => '<span class="' + ((won ? v > loseSc[i] : v > winSc[i]) ? "g" : "") + '">' + escapeHtml(String(v)) + '</span>').join("");
+    const row = (pid, sc, won) => {
+      const p = playerById(pid);
+      return '<div class="sc-row' + (won ? " w" : "") + '">' + flagImgHTML(p ? p.country : "") +
+        '<span class="sc-name">' + escapeHtml(stripName(p)) + (won ? ' <i class="sc-tick">&#10003;</i>' : "") + '</span>' +
+        '<span class="sc-sets">' + cells(sc, won) + '</span></div>';
+    };
+    return '<button class="sc-card" data-open-bracket="' + (t ? t.id : "") + '">' +
+      '<div class="sc-head">' + escapeHtml((t ? t.name : "") + (m.round ? " · " + m.round : "")) + '</div>' +
+      row(winId, winSc, true) + row(loseId, loseSc, false) + '</button>';
   }).join("");
   wrap.classList.remove("hidden");
 }

@@ -6,7 +6,7 @@
 <title>Fortnight — Alt-Universe WATP Tour</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fira+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Inter:ital,wght@1,800;1,900&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -16,7 +16,7 @@
     <div class="brand">
       <span class="brand-mark">●</span>
       <div class="brand-text">
-        <h1>WATP TOUR</h1>
+        <h1>WATP</h1>
         <p>an alternate-universe WATP tour</p>
       </div>
     </div>
@@ -45,16 +45,12 @@
   </div>
   <div class="brand-bar"></div>
 </header>
-
-<div class="results-strip hidden" id="results-strip">
-  <div class="rs-label">Latest results</div>
-  <div class="rs-items" id="results-strip-items"></div>
-</div>
-
 <main class="wrap">
 
   <!-- RANKINGS -->
   <section class="view" id="view-rankings">
+    <div class="with-rail">
+    <div class="rail-main">
     <div class="view-head">
       <h2>Tour Rankings</h2>
       <div class="controls">
@@ -84,6 +80,12 @@
       </thead>
       <tbody id="rankings-body"></tbody>
     </table>
+    </div>
+    <aside class="scores-rail hidden" id="results-strip">
+      <h3>Scores</h3>
+      <div id="results-strip-items"></div>
+    </aside>
+    </div>
   </section>
 
   <!-- PLAYERS -->
