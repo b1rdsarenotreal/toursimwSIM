@@ -2031,3 +2031,7 @@ tr.race-cut td{border-bottom:2px solid var(--lime) !important;}
 .wiki-table tr.wiki-new td{background:#FFFBEA;}
 .wiki-pick{margin-left:8px; font-size:12.5px; padding:3px 6px; max-width:200px;}
 .wiki-name-in{font-size:13px; padding:3px 8px; width:210px;}
+
+/* H2H badge under the round name on the schedule */
+.sch-round{display:flex; flex-direction:column; align-items:flex-start; gap:4px;}
+.h2h-inline-badge.sch-h2h{position:static; font-size:10px; padding:2px 8px; letter-spacing:.04em;}

@@ -5776,7 +5776,13 @@ function buildScheduledMatchRow(item, opts){
   const playedB = m.existingMatch && m.existingMatch.winnerId === (b.playerId);
   const head = el("div", {class: "sch-line"});
   head.appendChild(el("div", {class: "sch-time", html: '<b>' + fmtClock(entry.time) + '</b><span>' + escapeHtml(entry.court || "") + '</span>'}));
-  head.appendChild(el("div", {class: "sch-round"}, [ROUND_LABELS[m.round] || m.round]));
+  const roundCell = el("div", {class: "sch-round"}, [ROUND_LABELS[m.round] || m.round]);
+  if(a.type === "player" && b.type === "player"){
+    const h2h = el("button", {type: "button", class: "h2h-inline-badge sch-h2h", title: "View head-to-head record"}, ["H2H"]);
+    h2h.addEventListener("click", (e) => { e.stopPropagation(); openH2HPopup(a.playerId, b.playerId); });
+    roundCell.appendChild(h2h);
+  }
+  head.appendChild(roundCell);
   head.appendChild(el("div", {class: "sch-players", html:
     '<div class="sch-p' + (playedA ? " w" : "") + '">' + playerLabelForSlot(t, a) + '</div>' +
     '<div class="sch-p' + (playedB ? " w" : "") + '">' + playerLabelForSlot(t, b) + '</div>'}));
